@@ -496,6 +496,7 @@ class _LiveHero extends ConsumerWidget {
 
     return Pressable(
       semanticLabel: l10n.live_kirtan,
+      focusRadius: 31,
       onTap: () => togglePlayback(ref, kLiveIndex),
       child: AspectRatio(
         aspectRatio: 1.4,
@@ -588,7 +589,11 @@ class _LiveHero extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      const PlayButton(index: kLiveIndex, size: 64),
+                      // The card around it does the same, so a keyboard
+                      // stops once, on the card.
+                      const ExcludeFocus(
+                        child: PlayButton(index: kLiveIndex, size: 64),
+                      ),
                     ],
                   )),
                 ),
@@ -632,6 +637,7 @@ class _DailyTile extends ConsumerWidget {
 
     return Pressable(
       semanticLabel: title,
+      focusRadius: 23,
       onTap: () => togglePlayback(ref, index),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -645,10 +651,12 @@ class _DailyTile extends ConsumerWidget {
                 Positioned(
                   right: 10,
                   bottom: 10,
-                  child: PlayButton(
-                    index: index,
-                    size: 44,
-                    look: PlayButtonLook.glass,
+                  child: ExcludeFocus(
+                    child: PlayButton(
+                      index: index,
+                      size: 44,
+                      look: PlayButtonLook.glass,
+                    ),
                   ),
                 ),
                 if (playing)

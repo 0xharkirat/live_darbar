@@ -37,6 +37,7 @@ class Pressable extends StatefulWidget {
     this.selected,
     this.inMutuallyExclusiveGroup = false,
     this.scale = Motion.pressScale,
+    this.focusRadius = 17,
   });
 
   final Widget child;
@@ -58,6 +59,10 @@ class Pressable extends StatefulWidget {
   final bool inMutuallyExclusiveGroup;
   final double scale;
 
+  /// The corner radius of the keyboard focus ring: the target's own radius
+  /// plus the 3 points it stands off. The default fits a control of 14.
+  final double focusRadius;
+
   @override
   State<Pressable> createState() => _PressableState();
 }
@@ -66,8 +71,25 @@ class _PressableState extends State<Pressable>
     with SingleTickerProviderStateMixin {
   bool _down = false;
 
-  /// Focused, by a keyboard. Never true for touch.
+  final _focus = FocusNode(debugLabel: 'Pressable');
+
+  /// The platform shows focus now: a keyboard moved it, not a touch.
+  bool _highlight = false;
+
+  /// Whether to draw the ring. A target can hold another, as the hero holds
+  /// its play button, and only the one that has the focus itself shows it.
   bool _ring = false;
+
+  void _syncRing() {
+    final ring = _highlight && _focus.hasPrimaryFocus;
+    if (ring != _ring && mounted) setState(() => _ring = ring);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_syncRing);
+  }
 
   /// The scale itself. The controller's value is the scale, and a spring
   /// drives it, so [_retarget] can start a new spring from the current value
@@ -121,6 +143,7 @@ class _PressableState extends State<Pressable>
 
   @override
   void dispose() {
+    _focus.dispose();
     _scale.dispose();
     super.dispose();
   }
@@ -146,16 +169,22 @@ class _PressableState extends State<Pressable>
     child = _PressScope(pressed: pressed, child: child);
     child = reduced
         ? (widget.scale < 1
-              ? AnimatedOpacity(
-                  opacity: pressed ? 0.7 : 1,
-                  duration: Motion.press,
-                  curve: Motion.easeOut,
-                  child: child,
-                )
-              : child)
+            ? AnimatedOpacity(
+                opacity: pressed ? 0.7 : 1,
+                duration: Motion.press,
+                curve: Motion.easeOut,
+                child: child,
+              )
+            : child)
         : ScaleTransition(scale: _scale, child: child);
     child = CustomPaint(
-      foregroundPainter: _ring && enabled ? const _FocusRing() : null,
+      foregroundPainter: _ring && enabled
+          // A row in a group is clipped by the group, so its ring goes inside.
+          ? _FocusRing(
+              inside: widget.scale == 1,
+              radius: widget.focusRadius,
+            )
+          : null,
       child: child,
     );
 
@@ -169,7 +198,11 @@ class _PressableState extends State<Pressable>
       child: FocusableActionDetector(
         enabled: enabled,
         actions: _actions,
-        onShowFocusHighlight: (show) => setState(() => _ring = show),
+        focusNode: _focus,
+        onShowFocusHighlight: (show) {
+          _highlight = show;
+          _syncRing();
+        },
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapDown: enabled ? (_) => _set(true) : null,
@@ -188,28 +221,37 @@ class _PressableState extends State<Pressable>
   }
 }
 
-/// The keyboard focus ring: 2 points of gold, 2 points outside the target. It
-/// is painted, so it takes no room and nothing moves when it shows.
+/// The keyboard focus ring: 2 points of gold, 2 points outside the target, or
+/// just [inside] it. It is painted, so it takes no room and nothing moves when
+/// it shows.
 class _FocusRing extends CustomPainter {
-  const _FocusRing();
+  const _FocusRing({required this.inside, required this.radius});
+
+  final bool inside;
+  final double radius;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = Palette.gold;
+    final rect = (Offset.zero & size).inflate(inside ? -3 : 3);
+    // The play and skip buttons are round.
+    if (size.width == size.height) return canvas.drawOval(rect, paint);
     canvas.drawRSuperellipse(
       RSuperellipse.fromRectAndRadius(
-        (Offset.zero & size).inflate(3),
+        rect,
         // As round as a control, and no rounder than the target is high.
-        Radius.circular(math.min(17, size.shortestSide / 2 + 3)),
+        Radius.circular(math.min(radius, rect.shortestSide / 2)),
       ),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = Palette.gold,
+      paint,
     );
   }
 
   @override
-  bool shouldRepaint(_FocusRing oldDelegate) => false;
+  bool shouldRepaint(_FocusRing oldDelegate) =>
+      oldDelegate.inside != inside || oldDelegate.radius != radius;
 }
 
 /// Tells [PressFill] whether the [Pressable] around it is held.

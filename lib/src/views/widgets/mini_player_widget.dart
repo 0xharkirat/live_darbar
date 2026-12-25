@@ -59,6 +59,7 @@ class MiniPlayer extends ConsumerWidget {
     final bar = Pressable(
       semanticLabel: title,
       scale: 0.98,
+      focusRadius: 23,
       onTap: () => showNowPlaying(context),
       child: _SwipeUpToOpen(
         child: Container(

@@ -435,14 +435,18 @@ class _Transport extends ConsumerWidget {
             child: Pressable(
               semanticLabel: label,
               scale: 0.9,
-              onTap: () async {
-                final p = ref.read(audioProgressProvider).value;
-                if (p == null) return;
-                final target = p.position + by;
-                await ref.read(audioController).seek(
-                      target < Duration.zero ? Duration.zero : target,
-                    );
-              },
+              // Off, not only out of reach of a finger: a keyboard and a
+              // screen reader pass through [IgnorePointer].
+              onTap: isLive
+                  ? null
+                  : () async {
+                      final p = ref.read(audioProgressProvider).value;
+                      if (p == null) return;
+                      final target = p.position + by;
+                      await ref.read(audioController).seek(
+                            target < Duration.zero ? Duration.zero : target,
+                          );
+                    },
               child: SizedBox.square(
                 dimension: 56,
                 child: Icon(icon, size: 30, color: Palette.foreground),

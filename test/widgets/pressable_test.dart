@@ -67,6 +67,48 @@ void main() {
       expect(taps, 2);
     });
 
+    testWidgets('only the target with the focus shows the ring, not the one '
+        'around it', (tester) async {
+      const outer = Key('outer');
+      const inner = Key('inner');
+      await tester.pumpWidget(MaterialApp(
+        home: Center(
+          child: Pressable(
+            key: outer,
+            onTap: () {},
+            child: SizedBox(
+              width: 200,
+              height: 100,
+              child: Center(
+                child: Pressable(
+                  key: inner,
+                  onTap: () {},
+                  child: const SizedBox(width: 48, height: 48),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ));
+      // The first CustomPaint inside each target is its own.
+      bool ring(Key key) =>
+          tester
+              .widgetList<CustomPaint>(find.descendant(
+                of: find.byKey(key),
+                matching: find.byType(CustomPaint),
+              ))
+              .first
+              .foregroundPainter !=
+          null;
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect((ring(outer), ring(inner)), (true, false));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect((ring(outer), ring(inner)), (false, true));
+    });
+
     testWidgets('a touch taps once and shows no ring', (tester) async {
       var taps = 0;
       await _pump(tester, onTap: () => taps++);

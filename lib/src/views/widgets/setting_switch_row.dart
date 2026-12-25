@@ -62,14 +62,17 @@ class SettingSwitchRow extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  // The row takes the tap, so the switch only shows it.
-                  IgnorePointer(
-                    child: CupertinoSwitch(
-                      value: value,
-                      onChanged: (_) {},
-                      activeTrackColor: Palette.gold,
-                      inactiveTrackColor: Palette.border,
-                      thumbColor: Palette.foreground,
+                  // The row takes the tap and the keyboard, so the switch only
+                  // shows the state.
+                  ExcludeFocus(
+                    child: IgnorePointer(
+                      child: CupertinoSwitch(
+                        value: value,
+                        onChanged: (_) {},
+                        activeTrackColor: Palette.gold,
+                        inactiveTrackColor: Palette.border,
+                        thumbColor: Palette.foreground,
+                      ),
                     ),
                   ),
                 ],

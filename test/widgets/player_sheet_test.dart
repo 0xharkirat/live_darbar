@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:live_darbar/l10n/app_localizations.dart';
 import 'package:live_darbar/src/views/screens/home_screen.dart';
 import 'package:live_darbar/src/views/screens/now_playing_screen.dart';
+import 'package:live_darbar/src/views/widgets/pressable.dart';
 
 import '../support/app_harness.dart';
 
@@ -21,6 +23,18 @@ Future<void> _open(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('on live, a keyboard and a screen reader cannot skip', (
+    tester,
+  ) async {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    await _open(tester);
+    for (final label in [l10n.skip_back, l10n.skip_forward]) {
+      final button = tester.widget<Pressable>(find.byWidgetPredicate(
+          (w) => w is Pressable && w.semanticLabel == label));
+      expect(button.onTap, isNull, reason: label);
+    }
+  });
+
   testWidgets('home is at full size until the player opens', (tester) async {
     await pumpApp(tester, now: livePlaying);
 

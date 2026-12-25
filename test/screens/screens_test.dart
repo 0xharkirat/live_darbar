@@ -9,6 +9,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -78,6 +79,46 @@ void main() {
       await _shot(tester, 'home_idle_$locale');
     });
   }
+
+  // The keyboard focus ring, on the web and on a tablet with a keyboard.
+  for (var tabs = 1; tabs <= 3; tabs++) {
+    testWidgets('home, keyboard focus, Tab $tabs', (tester) async {
+      await _pump(tester, const HomeScreen());
+      for (var i = 0; i < tabs; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+      await _shot(tester, 'home_focus_$tabs');
+    });
+  }
+
+  testWidgets('quality sheet, keyboard focus', (tester) async {
+    await _pump(tester, const HomeScreen(), now: _livePlaying);
+    showQualitySheet(tester.element(find.byType(HomeScreen)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump(const Duration(milliseconds: 400));
+    await _shot(tester, 'quality_focus');
+  });
+
+  testWidgets('hukamnama reading options, small phone, 2x text', (
+    tester,
+  ) async {
+    await _pump(tester, const HukamnamaScreen());
+    tester.view.physicalSize = const Size(1080, 1920);
+    tester.view.devicePixelRatio = 3;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('reader-options')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.drag(
+        find.byKey(const ValueKey('reader-sheet')), const Offset(0, -900));
+    await tester.pump(const Duration(seconds: 1));
+    await _shot(tester, 'hukamnama_options_2x');
+  });
 
   // Today in Sikh history: 3 November 2026 has 3 events, the most of any day.
   for (final locale in ['en', 'pa']) {
