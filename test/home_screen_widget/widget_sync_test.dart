@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:live_darbar/src/controllers/hukamnama_controller.dart';
 import 'package:live_darbar/src/controllers/locale_controller.dart';
+import 'package:live_darbar/src/controllers/reader_pauses_controller.dart';
 import 'package:live_darbar/src/controllers/sikh_date_controller.dart';
 import 'package:live_darbar/src/core/clock.dart';
 import 'package:live_darbar/src/home_screen_widget/widget_data.dart';
@@ -12,6 +13,7 @@ import 'package:live_darbar/src/home_screen_widget/widget_publisher.dart';
 import 'package:live_darbar/src/home_screen_widget/widget_sync.dart';
 import 'package:live_darbar/src/models/hukamnama.dart';
 import 'package:live_darbar/src/models/sikh_date.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _Recorder implements WidgetPublisher {
   final List<Map<String, String>> writes = [];
@@ -77,6 +79,7 @@ void main() {
   setUp(() {
     now = DateTime.utc(2026, 11, 2, 4, 30);
     recorder = _Recorder();
+    SharedPreferences.setMockInitialValues({});
   });
 
   ProviderContainer launch({
@@ -176,6 +179,31 @@ void main() {
       (jsonDecode(last[WidgetKeys.dates]!) as Map)['2026-11-02'],
       startsWith('੨ '),
     );
+  });
+
+  // The widget colours the pauses unless the reader's switch is off.
+  test('tells the widget when the pause colours are turned off and on',
+      () async {
+    final container = launch();
+    await settled();
+    expect(recorder.writes.last['ld_pause_colours'], 'on');
+
+    await container.read(readerPausesProvider.notifier).set(false);
+    await until(() => recorder.writes.last['ld_pause_colours'] == 'off');
+    expect(recorder.writes.last['ld_pause_colours'], 'off');
+
+    await container.read(readerPausesProvider.notifier).set(true);
+    await until(() => recorder.writes.last['ld_pause_colours'] == 'on');
+    expect(recorder.writes.last['ld_pause_colours'], 'on');
+  });
+
+  test('keeps a saved "off" from the start', () async {
+    SharedPreferences.setMockInitialValues({'reader_pauses': false});
+    launch(settle: const Duration(milliseconds: 80));
+    await until(() => recorder.writes.isNotEmpty);
+    await settled();
+
+    expect(recorder.writes.last['ld_pause_colours'], 'off');
   });
 
   test('joins a burst of changes into one write', () async {

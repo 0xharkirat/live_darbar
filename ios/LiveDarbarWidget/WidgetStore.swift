@@ -17,6 +17,7 @@ struct WidgetStore {
     static let dates = "ld_dates"
     static let line = "ld_line"
     static let linePauses = "ld_line_pauses"
+    static let pauseColours = "ld_pause_colours"
     static let lineMeaning = "ld_line_meaning"
     static let hukamnamaMeta = "ld_hukamnama_meta"
     static let openLabel = "ld_open_label"
@@ -43,7 +44,7 @@ struct WidgetStore {
     let keys = [
       Key.language, Key.title, Key.dates, Key.line, Key.linePauses,
       Key.lineMeaning, Key.hukamnamaMeta, Key.openLabel, Key.labels,
-      Key.playback,
+      Key.playback, Key.pauseColours,
     ]
     var values: [String: String] = [:]
     for key in keys {
@@ -103,7 +104,7 @@ struct WidgetStore {
       title: values[Key.title] ?? hukamnamaName,
       meta: meta,
       line: line,
-      pauses: line == nil ? [:] : pauses,
+      pauses: line == nil || values[Key.pauseColours] == "off" ? [:] : pauses,
       meaning: line == nil ? nil : values[Key.lineMeaning].flatMap {
         let text = $0.trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? nil : text

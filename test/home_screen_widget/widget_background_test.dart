@@ -50,11 +50,13 @@ void main() {
   late Directory dir;
   late HukamnamaCache cache;
   late List<String> asked;
+  late List<String> askedMirror;
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('widget_background_test');
     cache = HukamnamaCache(directory: () async => dir);
     asked = [];
+    askedMirror = [];
   });
 
   tearDown(() async {
@@ -74,6 +76,8 @@ void main() {
           final day = RegExp(r'(\d{4}-\d{2}-\d{2})\.json$')
               .firstMatch(request.url.path)!
               .group(1)!;
+          askedMirror.add(day);
+          if (offline) throw const SocketException('Failed host lookup');
           final date = DateTime.parse('${day}T00:00:00Z');
           return mirrored.contains(date)
               ? http.Response.bytes(_mirrorBodyFor(date), 200)
@@ -104,6 +108,8 @@ void main() {
     expect(refresh.current, isTrue);
     expect(refresh.data[WidgetKeys.hukamnamaMeta], startsWith('2 Nov'));
     expect(refresh.data[WidgetKeys.line], contains('ਰਹਾਉ'));
+    // The run cannot read the reader's switch, so it leaves the app's word.
+    expect(refresh.data, isNot(contains(WidgetKeys.pauseColours)));
     // The app finds the same text on disk when it next opens.
     expect((await cache.readLatest())!.date, nov2);
     expect(asked, ['2026-11-02']);
@@ -118,6 +124,7 @@ void main() {
 
     expect(refresh.current, isTrue);
     expect(asked, isEmpty);
+    expect(askedMirror, isEmpty);
   });
 
   test('asks once more when today\'s text was stored without its line '
@@ -130,6 +137,7 @@ void main() {
 
     expect(refresh.current, isTrue);
     expect(asked, ['2026-11-02']);
+    expect(askedMirror, ['2026-11-02']);
     expect((await cache.readLatest())!.shabad, isNotNull);
   });
 

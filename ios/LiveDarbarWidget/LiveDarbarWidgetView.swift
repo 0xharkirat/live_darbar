@@ -88,7 +88,7 @@ struct LiveDarbarWidgetView: View {
 
   /// The line, with the word before each pause in its colour: green before
   /// a short pause, kesri before a long one. Words are split at white space,
-  /// as Dart counts them.
+  /// as Dart counts them. A danda or a verse number never takes a colour.
   static func gurbani(_ line: String, pauses: [Int: Bool]) -> Text {
     let words = line.split(whereSeparator: { $0.isWhitespace }).map(String.init)
     guard !pauses.isEmpty, !words.isEmpty else {
@@ -98,7 +98,7 @@ struct LiveDarbarWidgetView: View {
     for (index, word) in words.enumerated() {
       if index > 0 { text = text + Text(" ") }
       let colour: Color
-      switch pauses[index] {
+      switch word.contains(where: \.isLetter) ? pauses[index] : nil {
       case .some(true): colour = WidgetPalette.pauseLong
       case .some(false): colour = WidgetPalette.pauseShort
       case .none: colour = WidgetPalette.foreground
@@ -115,30 +115,40 @@ struct LiveDarbarWidgetView: View {
   }
 
   /// The widget tries the layout with the English meaning first, and keeps
-  /// it only when the whole Gurbani still fits in its 2 lines. Else it shows
-  /// the Gurbani alone, as before the meaning: the Gurbani is never cut to
-  /// make room for the English.
+  /// it only when everything fits in height. Else it shows the Gurbani alone,
+  /// as before the meaning. The Gurbani has 2 lines in every layout, and
+  /// shrinks to fit them, so the meaning never costs it a word. The last
+  /// layout is for large Dynamic Type: the Gurbani stays at its own size
+  /// there, so the buttons are never clipped.
   private func layout(compact: Bool) -> some View {
     ViewThatFits(in: .vertical) {
       if content.line != nil && content.meaning != nil {
         stack(compact: compact, meaning: true)
       }
       stack(compact: compact, meaning: false)
+      stack(compact: compact, meaning: false, scales: false)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
   }
 
-  private func stack(compact: Bool, meaning: Bool) -> some View {
-    VStack(alignment: .leading, spacing: 0) {
+  private func stack(compact: Bool, meaning: Bool, scales: Bool = true) -> some View {
+    let size: CGFloat = compact ? 16 : 17
+    return VStack(alignment: .leading, spacing: 0) {
       topLine
       if let line = content.line {
         // Never letter spacing on Gurmukhi: it breaks the matras. The extra
         // line spacing keeps the tall matras of 2 lines from touching. Fixed
         // in height, so the layout never squeezes it to 1 cut line.
         Self.gurbani(line, pauses: content.pauses)
-          .font(.custom(Self.gurbaniFont, size: compact ? 16 : 17))
+          .font(
+            scales
+              ? .custom(Self.gurbaniFont, size: size)
+              : .custom(Self.gurbaniFont, fixedSize: size))
           .lineSpacing(compact ? 3 : (meaning ? 4 : 6))
           .lineLimit(2)
+          // A long line shrinks to fit its 2 lines, as on Android, down to
+          // 12 pt, before it is cut.
+          .minimumScaleFactor(0.75)
           .fixedSize(horizontal: false, vertical: true)
           .padding(.top, compact ? 5 : (meaning ? 6 : 8))
           .accessibilityLabel(content.openLabel)

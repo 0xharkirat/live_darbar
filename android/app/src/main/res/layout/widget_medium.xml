@@ -4,9 +4,10 @@
 
     Top to bottom: one line that says what this is, "Hukamnama · 2 Nov ·
     Ang 668", then the Rahao line, its English meaning, then the two
-    buttons. When the widget is short, WidgetRenderer draws the parts
-    closer together, and drops the meaning, then the top line, when it is
-    shorter still: WidgetForm says what each height shows.
+    buttons. When the widget is short, WidgetRenderer uses widget_tight.xml,
+    a copy of this one with the parts closer together, and drops the meaning,
+    then the top line, when it is shorter still: WidgetForm says what each
+    height shows. Change the 2 layouts together.
 
     - widget_hukamnama_button plays today's Hukamnama recording, and while it
       plays, pauses it.
@@ -39,12 +40,12 @@
             The top line: the title in gold, then the date and Ang in the
             muted colour. It shrinks from 13 sp down to 11 sp before it ends
             in an ellipsis, so the Ang stays on a 3 cell widget. Autosizing
-            fits to the fixed height, and 24 dp holds Gurmukhi at 13 sp.
+            fits to the fixed height, and 24 sp holds Gurmukhi at 13 sp.
         -->
         <TextView
             android:id="@+id/widget_heading"
             android:layout_width="match_parent"
-            android:layout_height="24dp"
+            android:layout_height="24sp"
             android:autoSizeMaxTextSize="13sp"
             android:autoSizeMinTextSize="11sp"
             android:autoSizeStepGranularity="1sp"

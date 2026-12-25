@@ -148,7 +148,11 @@ void main() {
 
     test('gives the English meaning in Punjabi too', () {
       final data = build(language: 'pa', hukamnama: mirrored());
-      expect(data[WidgetKeys.lineMeaning], isNotEmpty);
+      final rahao = mirrored()
+          .shabad!
+          .lines
+          .firstWhere((l) => l.gurmukhi.contains('ਰਹਾਉ'));
+      expect(data[WidgetKeys.lineMeaning], rahao.english);
     });
 
     test('clears the pauses and the meaning on a day with SGPC\'s text only',

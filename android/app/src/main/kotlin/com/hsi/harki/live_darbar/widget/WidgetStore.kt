@@ -84,6 +84,7 @@ internal object WidgetStore {
     private const val DATES = "ld_dates"
     private const val LINE = "ld_line"
     private const val LINE_PAUSES = "ld_line_pauses"
+    private const val PAUSE_COLOURS = "ld_pause_colours"
     private const val LINE_MEANING = "ld_line_meaning"
     private const val HUKAMNAMA_META = "ld_hukamnama_meta"
     private const val OPEN_LABEL = "ld_open_label"
@@ -153,7 +154,13 @@ internal object WidgetStore {
             meta = meta,
             line = if (hasLine) line else words.getString(R.string.widget_empty),
             hasLine = hasLine,
-            pauses = if (hasLine) pausesFrom(prefs.getString(LINE_PAUSES, null)) else emptyMap(),
+            // The reader's switch. Only the app writes it, so it holds through
+            // a background refresh, which writes the pauses again.
+            pauses = if (hasLine && prefs.getString(PAUSE_COLOURS, null) != "off") {
+                pausesFrom(prefs.getString(LINE_PAUSES, null))
+            } else {
+                emptyMap()
+            },
             meaning = if (hasLine) prefs.getString(LINE_MEANING, null).orEmpty().trim() else "",
             openLabel = prefs.getString(OPEN_LABEL, null)
                 ?: words.getString(R.string.widget_open_label),
@@ -174,13 +181,7 @@ internal object WidgetStore {
         if (text.isNullOrEmpty()) return emptyMap()
         return try {
             val json = JSONObject(text)
-            buildMap {
-                for (key in json.keys()) {
-                    val index = key.toIntOrNull() ?: continue
-                    val kind = PauseKind.of(json.optString(key)) ?: continue
-                    put(index, kind)
-                }
-            }
+            WidgetPauses.from(json.keys().asSequence().map { it to json.optString(it) }.toList())
         } catch (e: Exception) {
             emptyMap()
         }

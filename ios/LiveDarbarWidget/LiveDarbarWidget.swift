@@ -63,11 +63,15 @@ struct Provider: TimelineProvider {
 }
 
 extension WidgetContent {
-  /// What the widget gallery shows before the app has written anything.
+  /// What the widget gallery shows before the app has written anything: the
+  /// Rahao line of the recorded 2 November 2026 Hukamnama, with its pauses
+  /// and English, as in tool/widget_render/render.swift.
   static let sample = WidgetContent(
     title: "Hukamnama",
-    meta: "Ang 1",
-    line: "ੴ ਸਤਿ ਨਾਮੁ ਕਰਤਾ ਪੁਰਖੁ ਨਿਰਭਉ ਨਿਰਵੈਰੁ",
+    meta: "2 Nov · Ang 668",
+    line: "ਜਿਉ ਬਿਨੁ ਅਮਲੈ ਅਮਲੀ ਮਰਿ ਜਾਈ ਹੈ ਤਿਉ ਹਰਿ ਬਿਨੁ ਹਮ ਮਰਿ ਜਾਤੀ ॥ ਰਹਾਉ ॥",
+    pauses: [2: false, 6: true, 9: false],
+    meaning: "Like the addict who dies without his drug, I die without the Lord. ||Pause||",
     openLabel: "Read today's Hukamnama",
     hukamnamaName: "Hukamnama",
     liveName: "Live Kirtan",

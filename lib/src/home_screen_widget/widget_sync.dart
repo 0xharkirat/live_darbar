@@ -7,6 +7,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:live_darbar/l10n/app_localizations.dart';
 import 'package:live_darbar/src/controllers/hukamnama_controller.dart';
 import 'package:live_darbar/src/controllers/locale_controller.dart';
+import 'package:live_darbar/src/controllers/reader_pauses_controller.dart';
 import 'package:live_darbar/src/controllers/sikh_date_controller.dart';
 import 'package:live_darbar/src/core/clock.dart';
 import 'package:live_darbar/src/home_screen_widget/widget_data.dart';
@@ -24,8 +25,8 @@ final widgetSyncSettleProvider = Provider<Duration>(
 
 /// Keeps the home screen widget's text in step with the app.
 ///
-/// It writes when the Sikh date, the Hukamnama or the language gives a new
-/// value. Read it once, near the top of the app, and it stays alive.
+/// It writes when the Sikh date, the Hukamnama, the language or the pause
+/// colour switch gives a new value. Read it once, near the top of the app, and it stays alive.
 ///
 /// Writes never overlap, and each one reads the providers at the moment it
 /// runs. So the last write always holds the newest state, however the changes
@@ -52,6 +53,7 @@ class _WidgetSync {
     _ref.listen(sikhDateProvider, changed);
     _ref.listen(hukamnamaProvider, changed);
     _ref.listen(localeController, changed);
+    _ref.listen(readerPausesProvider, changed);
     _request();
   }
 
@@ -93,6 +95,7 @@ class _WidgetSync {
       language: language,
       l10n: lookupAppLocalizations(Locale(language)),
       hukamnama: _ref.read(hukamnamaProvider).value,
+      pauseColours: _ref.read(readerPausesProvider),
     );
     if (mapEquals(data, _last)) return;
     await _ref.read(widgetPublisherProvider).publish(data);

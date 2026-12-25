@@ -14,9 +14,10 @@ struct Render {
   /// A medium widget on an iPhone 15 Pro: 338 x 158 pt, with 16 pt of margin.
   static let size = CGSize(width: 338, height: 158)
 
-  /// The medium widget of the smallest iPhones (SE): 109 pt of content.
+  /// The smallest medium widget on iOS 16 and newer, a 4.7 inch iPhone with
+  /// Display Zoom (Apple's widget size table, 320 x 568): 109 pt of content.
   /// Drawn as `widget_idle_<language>_se.png`, for review only.
-  static let seSize = CGSize(width: 321, height: 141)
+  static let seSize = CGSize(width: 292, height: 141)
   static let margin: CGFloat = 16
   static let corner: CGFloat = 22
 

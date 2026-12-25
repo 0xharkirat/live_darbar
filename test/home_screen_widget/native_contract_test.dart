@@ -45,6 +45,7 @@ void main() {
         WidgetKeys.dates,
         WidgetKeys.line,
         WidgetKeys.linePauses,
+        WidgetKeys.pauseColours,
         WidgetKeys.lineMeaning,
         WidgetKeys.hukamnamaMeta,
         WidgetKeys.openLabel,
@@ -52,6 +53,14 @@ void main() {
         WidgetKeys.playback,
       };
       expect(kotlinKeys, dartKeys);
+    });
+
+    test('Kotlin and Swift draw no pause colour when Dart writes "off"', () {
+      expect(store, contains('getString(PAUSE_COLOURS, null) != "off"'));
+      expect(
+        read('ios/LiveDarbarWidget/WidgetStore.swift'),
+        contains('values[Key.pauseColours] == "off" ? [:] : pauses'),
+      );
     });
 
     test('the store file is the one home_widget writes', () {
@@ -334,6 +343,49 @@ void main() {
 
   group('the layouts', () {
     final medium = read('$_res/layout/widget_medium.xml');
+    final tight = read('$_res/layout/widget_tight.xml');
+
+    /// The sizes that WidgetForm.kt counts for [name], in the order of
+    /// `Spacing`.
+    Map<String, double> spacing(String name) {
+      final form = read('$_kotlin/widget/WidgetForm.kt');
+      final body = RegExp('object $name : Spacing\\(([\\s\\S]*?)\\)')
+          .firstMatch(form)!
+          .group(1)!;
+      return {
+        for (final m in RegExp(r'(\w+) = (\d+)f').allMatches(body))
+          m.group(1)!: double.parse(m.group(2)!),
+      };
+    }
+
+    test('each layout sets the sizes that WidgetForm counts', () {
+      for (final (name, layout) in [('Full', medium), ('Tight', tight)]) {
+        final s = spacing(name);
+        String dp(String key) => '${s[key]!.toInt()}dp';
+        final content = openingTag(layout, 'widget_content');
+        expect(content, contains('paddingTop="${dp('paddingTop')}"'));
+        expect(content, contains('paddingBottom="${dp('paddingBottom')}"'));
+        // In sp, so the box grows with the text in it on every Android.
+        expect(openingTag(layout, 'widget_heading'),
+            contains('layout_height="${s['heading']!.toInt()}sp"'));
+        final line = openingTag(layout, 'widget_line');
+        expect(line, contains('layout_marginTop="${dp('lineMarginTop')}"'));
+        expect(
+            line, contains('layout_marginBottom="${dp('lineMarginBottom')}"'));
+        expect(openingTag(layout, 'widget_meaning'),
+            contains('layout_marginBottom="${dp('meaningMargin')}"'));
+      }
+    });
+
+    test('the tight layout has the same views as the full one', () {
+      // The renderer fills either by the same ids.
+      List<String> views(String layout) => [
+            for (final m
+                in RegExp(r'<(\w+)\s+android:id="@\+id/(\w+)"').allMatches(layout))
+              '${m.group(1)} ${m.group(2)}',
+          ];
+      expect(views(tight), views(medium));
+    });
 
     test('the gold button has a ripple of its own, dark on the gold', () {
       // A light ripple on gold cannot be seen, and a plain shape shows nothing.
@@ -426,10 +478,14 @@ void main() {
       expect(info, contains('android:minResizeHeight="40dp"'));
     });
 
-    test('one layout shows less when short: Android 12 picks the form', () {
+    test('it shows less when short: Android 12 picks the form', () {
       final renderer = read('$_kotlin/widget/WidgetRenderer.kt');
-      expect(renderer,
-          contains('RemoteViews(context.packageName, R.layout.widget_medium)'));
+      // The full spacing or the tight one. See "each layout sets the sizes".
+      expect(
+        renderer,
+        contains('if (form.tight) R.layout.widget_tight '
+            'else R.layout.widget_medium'),
+      );
       expect(renderer, isNot(contains('widget_compact')));
       // From Android 12 the launcher holds every form, and picks again on a
       // resize with no draw from us.
@@ -608,6 +664,7 @@ void main() {
         WidgetKeys.openLabel,
         WidgetKeys.labels,
         WidgetKeys.playback,
+        WidgetKeys.pauseColours,
       });
       expect(store, contains('separator = " · "'));
     });

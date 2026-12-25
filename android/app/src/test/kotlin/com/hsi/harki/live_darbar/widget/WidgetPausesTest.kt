@@ -44,6 +44,19 @@ class WidgetPausesTest {
     }
 
     @Test
+    fun neverColoursASign() {
+        // In range, but word 7 is the closing danda, and ॥੧॥ is a verse number.
+        assertTrue(WidgetPauses.ranges(line, mapOf(7 to PauseKind.LONG)).isEmpty())
+        assertTrue(WidgetPauses.ranges("ਰਾਤੀ ॥੧॥", mapOf(1 to PauseKind.SHORT)).isEmpty())
+    }
+
+    @Test
+    fun skipsAStoredEntryItCannotRead() {
+        val entries = listOf("1" to "short", "two" to "long", "3" to "heavy", "4" to "long")
+        assertEquals(mapOf(1 to PauseKind.SHORT, 4 to PauseKind.LONG), WidgetPauses.from(entries))
+    }
+
+    @Test
     fun leavesALineWithNoPausesPlain() {
         assertTrue(WidgetPauses.ranges(line, emptyMap()).isEmpty())
     }

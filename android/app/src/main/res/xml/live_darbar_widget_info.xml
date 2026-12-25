@@ -10,7 +10,10 @@
     and puts the widget on 1 row. Hark, 7 November 2026: at 2 rows it was "too
     big", 285 dp high on a Moto g56 for about 145 dp of content. A stretch to
     2 rows or more shows everything again. WidgetForm says what each height
-    shows. minResizeHeight lets the launcher go down to 1 row.
+    shows. minResizeHeight lets the launcher go down to 1 row. Do not raise it
+    to the 82 dp that the smallest form needs: the launcher compares it with
+    the smallest cell of any orientation, about 50 dp, and a larger value takes
+    1 row away, and with it targetCellHeight.
 
     Before Android 12 the launcher works cells out from minWidth and
     minHeight (70 dp a cell, less 30), so there the widget still goes on 2
