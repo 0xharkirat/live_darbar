@@ -226,8 +226,10 @@ void main() {
           locale: locale,
           at: DateTime.utc(day.year, day.month, day.day, 6),
         );
-        tops[day.toIso8601String()] =
-            tester.getTopLeft(find.text(locale == 'pa' ? 'ਲਾਈਵ ਦਰਬਾਰ' : 'Live Darbar')).dy;
+        tops[day.toIso8601String()] = tester
+            .getTopLeft(
+                find.text(locale == 'pa' ? 'ਲਾਈਵ ਦਰਬਾਰ' : 'Live Darbar'))
+            .dy;
       }
       expect(tops.values.toSet(), hasLength(1), reason: '$locale: $tops');
     }
@@ -407,7 +409,8 @@ void main() {
 
   for (final locale in ['en', 'pa']) {
     testWidgets('quality sheet, $locale', (tester) async {
-      await _pump(tester, const HomeScreen(), now: _livePlaying, locale: locale);
+      await _pump(tester, const HomeScreen(),
+          now: _livePlaying, locale: locale);
       showQualitySheet(tester.element(find.byType(HomeScreen)));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
@@ -572,7 +575,8 @@ void _noop() {}
 /// A listener who played the Hukamnama recording on an earlier visit, so the
 /// card is due.
 void _widgetCardDue() {
-  SharedPreferences.setMockInitialValues({WidgetCardController.playedKey: true});
+  SharedPreferences.setMockInitialValues(
+      {WidgetCardController.playedKey: true});
   addTearDown(() => SharedPreferences.setMockInitialValues({}));
 }
 
@@ -600,7 +604,7 @@ const _shotTarget = String.fromEnvironment('SHOT', defaultValue: 'iphone17pro');
 
 const _targets = {
   'iphone17pro': (size: Size(1206, 2622), dpr: 3.0, top: 186.0, bottom: 102.0),
-  'play': (size: Size(1080, 1920), dpr: 3.0, top: 72.0, bottom: 48.0),
+  'play': (size: Size(1080, 1920), dpr: 2.625, top: 72.0, bottom: 48.0),
   'appstore': (size: Size(1290, 2796), dpr: 3.0, top: 177.0, bottom: 102.0),
   'ipad13': (size: Size(2064, 2752), dpr: 2.0, top: 48.0, bottom: 40.0),
 };
@@ -673,68 +677,73 @@ Future<void> _pump(
   await tester.pumpWidget(
     RepaintBoundary(
       key: _shotKey,
-      child: ProviderScope(
-        // Riverpod retries a provider whose build throws and shows it as
-        // loading meanwhile; a screenshot of an error needs the error.
-        retry: (_, __) => null,
-        overrides: [
-          nowPlayingProvider.overrideWithValue(now),
-          livePlaybackProvider.overrideWith((ref) => Stream.value(now.live!)),
-          audioProgressProvider.overrideWith((ref) => Stream.value(progress)),
-          connectivityController.overrideWith(_Online.new),
-          updateController.overrideWith(_NoUpdate.new),
-          localeController.overrideWith(() => _Locale(locale)),
-          appVersionProvider.overrideWith((ref) async => _version),
-          // The renders show the reminder, which a phone offers.
-          reminderPlatformProvider
-              .overrideWithValue(reminders ?? FakeReminderPlatform()),
-          // The renders show the widget card and its row, which a phone offers.
-          widgetInstallProvider
-              .overrideWithValue(widgetInstall ?? FakeWidgetInstall()),
-          widgetCardSettleProvider.overrideWithValue(Duration.zero),
-          // A render holds no screen timeout.
-          screenAwakeProvider.overrideWithValue(ScreenAwake((_) async {})),
-          // The film in the steps sheet shows its poster: no film plays.
-          filmPlayerFactoryProvider
-              .overrideWithValue((films ?? FakeFilmPlayers()).call),
-          // A render of the reader is not the first open, unless it says so.
-          reminderSettleProvider.overrideWithValue(reminderSettle),
-          // The renders show a listener in Sydney in summer: 12:30 for 7:00 in
-          // Amritsar.
-          localOffsetProvider.overrideWithValue(
-            (_) => const Duration(hours: 11),
-          ),
-          clockProvider.overrideWithValue(() => moment),
-          sikhDateProvider.overrideWith(
-            (ref) async => SikhDate(
-              day: sikhDay,
-              monthIndex: 7,
-              year: 558,
-              gregorian: sgpcDay,
+      // The black of the phone's window, behind the corners of a sheet. The
+      // stores refuse a picture with transparent parts.
+      child: ColoredBox(
+        color: const Color(0xFF000000),
+        child: ProviderScope(
+          // Riverpod retries a provider whose build throws and shows it as
+          // loading meanwhile; a screenshot of an error needs the error.
+          retry: (_, __) => null,
+          overrides: [
+            nowPlayingProvider.overrideWithValue(now),
+            livePlaybackProvider.overrideWith((ref) => Stream.value(now.live!)),
+            audioProgressProvider.overrideWith((ref) => Stream.value(progress)),
+            connectivityController.overrideWith(_Online.new),
+            updateController.overrideWith(_NoUpdate.new),
+            localeController.overrideWith(() => _Locale(locale)),
+            appVersionProvider.overrideWith((ref) async => _version),
+            // The renders show the reminder, which a phone offers.
+            reminderPlatformProvider
+                .overrideWithValue(reminders ?? FakeReminderPlatform()),
+            // The renders show the widget card and its row, which a phone offers.
+            widgetInstallProvider
+                .overrideWithValue(widgetInstall ?? FakeWidgetInstall()),
+            widgetCardSettleProvider.overrideWithValue(Duration.zero),
+            // A render holds no screen timeout.
+            screenAwakeProvider.overrideWithValue(ScreenAwake((_) async {})),
+            // The film in the steps sheet shows its poster: no film plays.
+            filmPlayerFactoryProvider
+                .overrideWithValue((films ?? FakeFilmPlayers()).call),
+            // A render of the reader is not the first open, unless it says so.
+            reminderSettleProvider.overrideWithValue(reminderSettle),
+            // The renders show a listener in Sydney in summer: 12:30 for 7:00 in
+            // Amritsar.
+            localOffsetProvider.overrideWithValue(
+              (_) => const Duration(hours: 11),
             ),
-          ),
-          sgpcEventsProvider.overrideWith(
-            (ref) async => SgpcEventTable.fromJsonString(
-              File('assets/data/sgpc_events_558.json').readAsStringSync(),
+            clockProvider.overrideWithValue(() => moment),
+            sikhDateProvider.overrideWith(
+              (ref) async => SikhDate(
+                day: sikhDay,
+                monthIndex: 7,
+                year: 558,
+                gregorian: sgpcDay,
+              ),
             ),
-          ),
-          hukamnamaProvider.overrideWith(_Fixture.new),
-          sangrandTableProvider.overrideWith(
-            (ref) async => SangrandTable.fromJsonString(
-              File('assets/data/sgpc_sangrands.json').readAsStringSync(),
+            sgpcEventsProvider.overrideWith(
+              (ref) async => SgpcEventTable.fromJsonString(
+                File('assets/data/sgpc_events_558.json').readAsStringSync(),
+              ),
             ),
+            hukamnamaProvider.overrideWith(_Fixture.new),
+            sangrandTableProvider.overrideWith(
+              (ref) async => SangrandTable.fromJsonString(
+                File('assets/data/sgpc_sangrands.json').readAsStringSync(),
+              ),
+            ),
+            if (quality != null)
+              qualityModeProvider.overrideWith(() => _Quality(quality)),
+            ...overrides,
+          ],
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.material,
+            locale: Locale(locale),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: home,
           ),
-          if (quality != null)
-            qualityModeProvider.overrideWith(() => _Quality(quality)),
-          ...overrides,
-        ],
-        child: MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.material,
-          locale: Locale(locale),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: home,
         ),
       ),
     ),

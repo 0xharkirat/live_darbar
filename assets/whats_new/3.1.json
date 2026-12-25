@@ -27,7 +27,7 @@
       ],
       "title": {
         "en": "Hukamnama widget on your iPhone home screen",
-        "pa": "ਤੁਹਾਡੀ ਆਈਫੋਨ ਹੋਮ ਸਕ੍ਰੀਨ ਉੱਤੇ ਹੁਕਮਨਾਮਾ ਵਿਜੇਟ"
+        "pa": "ਤੁਹਾਡੀ ਆਈਫ਼ੋਨ ਹੋਮ ਸਕ੍ਰੀਨ ਉੱਤੇ ਹੁਕਮਨਾਮਾ ਵਿਜੇਟ"
       },
       "body": {
         "en": "On iOS 17 and newer, play the Hukamnama or live kirtan without opening the app.",
@@ -39,12 +39,12 @@
         "android"
       ],
       "title": {
-        "en": "Add the Hukamnama widget in 1 tap",
-        "pa": "ਇੱਕ ਟੈਪ ਨਾਲ ਹੁਕਮਨਾਮਾ ਵਿਜੇਟ ਜੋੜੋ"
+        "en": "Add the Hukamnama widget to your home screen",
+        "pa": "ਹੋਮ ਸਕ੍ਰੀਨ ਉੱਤੇ ਹੁਕਮਨਾਮਾ ਵਿਜੇਟ ਜੋੜੋ"
       },
       "body": {
-        "en": "Tap “Add widget” on Home, and your phone puts it on the home screen.",
-        "pa": "ਹੋਮ ਉੱਤੇ “ਵਿਜੇਟ ਜੋੜੋ” ਦਬਾਓ, ਅਤੇ ਫ਼ੋਨ ਇਸਨੂੰ ਹੋਮ ਸਕ੍ਰੀਨ ਉੱਤੇ ਰੱਖ ਦੇਵੇਗਾ।"
+        "en": "Open “About this app”, then tap “Add” next to “Home screen widget”.",
+        "pa": "“ਇਸ ਐਪ ਬਾਰੇ” ਖੋਲ੍ਹੋ, ਫਿਰ “ਹੋਮ ਸਕ੍ਰੀਨ ਵਿਜੇਟ” ਦੇ ਨਾਲ “ਜੋੜੋ” ਦਬਾਓ।"
       }
     },
     {
