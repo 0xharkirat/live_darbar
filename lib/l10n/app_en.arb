@@ -507,7 +507,7 @@
     "@reader_pauses": {
         "description": "Label before the switch and the key for the pause colours (vishraam) in the Hukamnama"
     },
-    "reader_pauses_show": "Colour the pauses",
+    "reader_pauses_show": "Colour where to pause",
     "@reader_pauses_show": {
         "description": "Switch that colours the word before each pause in the Gurbani"
     },

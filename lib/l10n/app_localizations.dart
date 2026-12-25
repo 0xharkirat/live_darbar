@@ -758,7 +758,7 @@ abstract class AppLocalizations {
   /// Switch that colours the word before each pause in the Gurbani
   ///
   /// In en, this message translates to:
-  /// **'Colour the pauses'**
+  /// **'Colour where to pause'**
   String get reader_pauses_show;
 
   /// Key to the pause colours, drawn in the colour of a long pause

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:live_darbar/l10n/app_localizations.dart';
@@ -437,7 +438,18 @@ void main() {
     expect(keyColour(en.reader_pause_short), Palette.pauseShort);
 
     await tester.ensureVisible(find.byKey(const ValueKey('reader-pauses')));
-    await tester.tap(find.byKey(const ValueKey('reader-pauses')));
+    final ticks = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'HapticFeedback.vibrate') ticks.add(call.arguments);
+        return null;
+      },
+    );
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null));
+    await tester.tap(find.text(en.reader_pauses_show));
+    expect(ticks, ['HapticFeedbackType.selectionClick']);
     await tester.pumpAndSettle();
     await closeOptions(tester);
 

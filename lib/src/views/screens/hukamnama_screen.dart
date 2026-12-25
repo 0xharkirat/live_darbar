@@ -1040,24 +1040,28 @@ class _ReadingSheet extends ConsumerWidget {
             option('pauses', l10n.reader_pauses_show, pauses,
                 ref.read(readerPausesProvider.notifier).set),
             const Divider(height: 1, indent: 16, color: Palette.border),
-            // The key. It stays with the colours off, so the sheet does not
-            // jump under the thumb.
+            // The key. It dims with the colours off and keeps its place, so
+            // the sheet does not jump under the thumb.
             Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-              child: Wrap(
-                spacing: 20,
-                runSpacing: 6,
-                children: [
-                  Text(
-                    l10n.reader_pause_long,
-                    style: AppType.callout.copyWith(color: Palette.pauseLong),
-                  ),
-                  Text(
-                    l10n.reader_pause_short,
-                    style: AppType.callout.copyWith(color: Palette.pauseShort),
-                  ),
-                ],
+              child: AnimatedOpacity(
+                duration: Motion.quick,
+                opacity: pauses ? 1 : 0.35,
+                child: Wrap(
+                  spacing: 20,
+                  runSpacing: 6,
+                  children: [
+                    Text(
+                      l10n.reader_pause_long,
+                      style: AppType.callout.copyWith(color: Palette.pauseLong),
+                    ),
+                    Text(
+                      l10n.reader_pause_short,
+                      style: AppType.callout.copyWith(color: Palette.pauseShort),
+                    ),
+                  ],
+                ),
               ),
             ),
           ]),

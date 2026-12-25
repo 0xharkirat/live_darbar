@@ -363,7 +363,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reader_pauses => 'Pauses';
 
   @override
-  String get reader_pauses_show => 'Colour the pauses';
+  String get reader_pauses_show => 'Colour where to pause';
 
   @override
   String get reader_pause_long => 'Long pause';
