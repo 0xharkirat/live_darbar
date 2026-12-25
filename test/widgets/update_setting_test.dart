@@ -11,6 +11,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Hark, 6 November: "we also need a check for update", in About, which looks
 /// for a newer version when the listener asks.
 void main() {
+  test('the apps read the release file from Firebase, not from a domain that '
+      'can lapse', () {
+    final page = Uri.parse('https://darbar.live/app/hukamnama');
+    expect(releaseManifestUri(isWeb: false, base: page).host,
+        'live-darbar-a29ee.web.app');
+    // The browser refuses another host, so the web asks its own.
+    expect(releaseManifestUri(isWeb: true, base: page).toString(),
+        'https://darbar.live/release.json');
+  });
+
   final en = lookupAppLocalizations(const Locale('en'));
 
   /// release.json with Android at [build].

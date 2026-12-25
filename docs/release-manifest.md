@@ -1,7 +1,8 @@
 # The release manifest
 
 `web/release.json` tells installed apps about the newest release.
-The site serves it at `https://darbar.live/release.json`.
+The site serves it at `https://darbar.live/release.json` and, from the same deploy, at `https://live-darbar-a29ee.web.app/release.json`.
+Apps up to 3.0.0 read the first address. Apps from 3.1.0 read the second, so a lapsed domain cannot stop or change the update check.
 Each app reads it once per launch.
 
 This page is the reference for its optional fields.
