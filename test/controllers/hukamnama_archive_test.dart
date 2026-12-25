@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:live_darbar/src/controllers/hukamnama_controller.dart';
 import 'package:live_darbar/src/controllers/sangrand_controller.dart';
 import 'package:live_darbar/src/controllers/sikh_date_controller.dart';
+import 'package:live_darbar/src/core/clock.dart';
 import 'package:live_darbar/src/models/barah_maha.dart';
 import 'package:live_darbar/src/models/sgpc_day.dart';
 import 'package:live_darbar/src/models/sikh_date.dart';
@@ -61,8 +62,11 @@ void main() {
   final nov3 = DateTime.utc(2026, 11, 3);
 
   late Directory dir;
+  late DateTime now;
 
   setUp(() async {
+    // Long after the days below, so the mirror no longer holds them.
+    now = DateTime.utc(2026, 12, 25, 6);
     dir = await Directory.systemTemp.createTemp('hukamnama_archive_test');
   });
 
@@ -73,6 +77,7 @@ void main() {
   ProviderContainer launch(_Sgpc server) {
     final service = HukamnamaService(client: server.client, isWeb: false);
     final container = ProviderContainer(overrides: [
+      clockProvider.overrideWithValue(() => now),
       hukamnamaServiceProvider.overrideWithValue(service),
       hukamnamaCacheProvider.overrideWithValue(
         HukamnamaCache(directory: () async => dir),
@@ -145,6 +150,22 @@ void main() {
 
       expect(h.date, nov1);
       expect(server.asked, hasLength(1));
+    });
+
+    test('a recent day that came without its lines is asked for again',
+        () async {
+      now = DateTime.utc(2026, 11, 4, 6);
+      final server = _Sgpc({nov1});
+      final container = launch(server);
+
+      for (var visit = 0; visit < 2; visit++) {
+        final sub = container.listen(hukamnamaForDayProvider(nov1), (_, __) {});
+        await container.read(hukamnamaForDayProvider(nov1).future);
+        sub.close();
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      expect(server.asked, hasLength(2));
     });
 
     test('a day with no text is "not published", and says nothing more',

@@ -27,6 +27,17 @@ List<int> _notPosted(DateTime day) => utf8.encode(
       '"message":"No Hukamnama Available for this date."},"pdfFiles":[]}',
     );
 
+/// The mirror's file for [day]: SGPC's answer with the lines added.
+List<int> _mirrorBodyFor(DateTime day) {
+  final json = jsonDecode(utf8.decode(_bodyFor(day))) as Map<String, dynamic>;
+  final mirror = jsonDecode(
+    File('test/fixtures/mirror_hukamnama_2026_11_02.json').readAsStringSync(),
+  ) as Map<String, dynamic>;
+  json['shabad'] = mirror['shabad'];
+  json['lines'] = mirror['lines'];
+  return utf8.encode(jsonEncode(json));
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -53,11 +64,21 @@ void main() {
   Future<WidgetRefresh> run({
     required DateTime now,
     required Set<DateTime> posted,
+    Set<DateTime> mirrored = const {},
     bool offline = false,
     String language = 'en',
   }) {
     final service = HukamnamaService(
       client: MockClient((request) async {
+        if (request.method == 'GET') {
+          final day = RegExp(r'(\d{4}-\d{2}-\d{2})\.json$')
+              .firstMatch(request.url.path)!
+              .group(1)!;
+          final date = DateTime.parse('${day}T00:00:00Z');
+          return mirrored.contains(date)
+              ? http.Response.bytes(_mirrorBodyFor(date), 200)
+              : http.Response('404: Not Found', 404);
+        }
         final day = request.bodyFields['selected_date']!;
         asked.add(day);
         if (offline) throw const SocketException('Failed host lookup');
@@ -90,13 +111,26 @@ void main() {
 
   test('asks for nothing when today\'s text is already on disk', () async {
     await cache.write(Hukamnama.fromSgpc(
-      jsonDecode(utf8.decode(_bodyFor(nov2))) as Map<String, dynamic>,
+      jsonDecode(utf8.decode(_mirrorBodyFor(nov2))) as Map<String, dynamic>,
     ));
 
     final refresh = await run(now: morning, posted: {nov2});
 
     expect(refresh.current, isTrue);
     expect(asked, isEmpty);
+  });
+
+  test('asks once more when today\'s text was stored without its line '
+      'meanings', () async {
+    await cache.write(Hukamnama.fromSgpc(
+      jsonDecode(utf8.decode(_bodyFor(nov2))) as Map<String, dynamic>,
+    ));
+
+    final refresh = await run(now: morning, posted: {nov2}, mirrored: {nov2});
+
+    expect(refresh.current, isTrue);
+    expect(asked, ['2026-11-02']);
+    expect((await cache.readLatest())!.shabad, isNotNull);
   });
 
   test('just after midnight it keeps yesterday\'s text and says it is not '

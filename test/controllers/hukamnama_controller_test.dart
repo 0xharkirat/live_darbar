@@ -281,6 +281,40 @@ void main() {
     });
   });
 
+  group('when the mirror fails after the lines are in hand', () {
+    test('a refresh keeps the line meanings, on screen and on disk', () async {
+      await seedDisk(nov2, lines: true);
+      final server = FakeSgpc({nov2})..mirrorLate.add(nov2);
+      final container = launch(server);
+      final before = await container.read(hukamnamaProvider.future);
+      expect(before.shabad, isNotNull);
+
+      await container.read(hukamnamaProvider.notifier).refresh();
+
+      expect(server.mirrorLog, ['2026-11-02'], reason: 'it did ask');
+      expect(container.read(hukamnamaProvider).requireValue.shabad, isNotNull);
+      final stored = await HukamnamaCache(directory: () async => dir).read(nov2);
+      expect(stored!.shabad, isNotNull);
+    });
+
+    test('text that SGPC changed does not keep the old meanings', () async {
+      await seedDisk(nov2, lines: true);
+      final changed =
+          jsonDecode(utf8.decode(_bodyFor(nov2))) as Map<String, dynamic>;
+      (changed['hukamnama'] as Map<String, dynamic>)['ghukamnama'] =
+          'ਧਨਾਸਰੀ ਮਹਲਾ ੪ ॥ ਹਰਿ ਹਰਿ ਬੂੰਦ ਭਏ ਹਰਿ ਸੁਆਮੀ ॥੧॥';
+      final server = FakeSgpc({nov2})
+        ..mirrorLate.add(nov2)
+        ..bodies[nov2] = utf8.encode(jsonEncode(changed));
+      final container = launch(server);
+      await container.read(hukamnamaProvider.future);
+
+      await container.read(hukamnamaProvider.notifier).refresh();
+
+      expect(container.read(hukamnamaProvider).requireValue.shabad, isNull);
+    });
+  });
+
   group('later launches', () {
     test('open from disk with no network when today\'s text is stored',
         () async {

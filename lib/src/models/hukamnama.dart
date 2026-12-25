@@ -6,6 +6,7 @@
 /// SGPC feed.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:live_darbar/src/core/display_text.dart';
 import 'package:live_darbar/src/models/sgpc_day.dart';
 
@@ -417,6 +418,20 @@ class Hukamnama {
         footerEnglish: footerEnglish,
         shabad: shabad,
       );
+
+  /// This day, with the line meanings of [held] when it has none of its own.
+  ///
+  /// The meanings come from the mirror, which can fail while SGPC answers. A
+  /// copy already in hand then knows more than the fresh one. They are taken
+  /// only when [held] is the same day with the same SGPC text, so a day that
+  /// SGPC corrects never keeps the meanings of the text it replaced.
+  Hukamnama keepingShabadOf(Hukamnama? held) =>
+      shabad == null &&
+              held?.shabad != null &&
+              held!.date == date &&
+              listEquals(held.lines, lines)
+          ? withShabad(held.shabad)
+          : this;
 
   /// Whether this is the text for [sgpcDay] (as returned by `sgpcDayOf`).
   bool isFor(DateTime sgpcDay) =>

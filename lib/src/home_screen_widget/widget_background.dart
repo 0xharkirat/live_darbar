@@ -64,7 +64,10 @@ Future<WidgetRefresh> prepareWidgetRefresh({
   final today = sgpcDayOf(now);
 
   Hukamnama? text = await cache.readLatest();
-  if (text == null || !text.isFor(today)) {
+  // Today's text can be on disk without its line meanings, when it was stored
+  // before the mirror had the day. The widget shows a line's meaning, so this
+  // run asks once more.
+  if (text == null || !text.isFor(today) || text.shabad == null) {
     try {
       text = await loadLatestHukamnama(
         service: service,

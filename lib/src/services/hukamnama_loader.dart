@@ -26,9 +26,7 @@ Future<Hukamnama> loadLatestHukamnama({
 
   try {
     try {
-      final fresh = await service.fetch(today);
-      await cache.write(fresh);
-      return fresh;
+      return await _store(cache, await service.fetch(today), have);
     } on HukamnamaNotPublishedException {
       // A copy with no line meanings is asked for once more: one saved before
       // the apps read the mirror has none, and the mirror may have them now.
@@ -38,9 +36,7 @@ Future<Hukamnama> loadLatestHukamnama({
           have.shabad != null) {
         return have;
       }
-      final fresh = await service.fetch(yesterday);
-      await cache.write(fresh);
-      return fresh;
+      return await _store(cache, await service.fetch(yesterday), have);
     }
   } catch (e) {
     // Offline, a timeout, or an answer that could not be read.
@@ -48,4 +44,20 @@ Future<Hukamnama> loadLatestHukamnama({
     if (!kReleaseMode) debugPrint('[hukamnama] keeping ${have.date}: $e');
     return have;
   }
+}
+
+/// Stores [fresh] and returns it. When the mirror gave [fresh] no line
+/// meanings, it keeps those of [have], or of the copy on disk, which the app or
+/// the widget's refresh may have stored in the meantime.
+Future<Hukamnama> _store(
+  HukamnamaCache cache,
+  Hukamnama fresh,
+  Hukamnama? have,
+) async {
+  var kept = fresh.keepingShabadOf(have);
+  if (kept.shabad == null) {
+    kept = kept.keepingShabadOf(await cache.read(fresh.date));
+  }
+  await cache.write(kept);
+  return kept;
 }

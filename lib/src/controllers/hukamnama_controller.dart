@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_darbar/src/core/clock.dart';
+import 'package:live_darbar/src/core/hukamnama_archive.dart';
 import 'package:live_darbar/src/models/hukamnama.dart';
 import 'package:live_darbar/src/models/sgpc_day.dart';
 import 'package:live_darbar/src/services/hukamnama_cache.dart';
@@ -152,7 +153,7 @@ class HukamnamaController extends AsyncNotifier<Hukamnama> {
       if (!ref.mounted) return;
       final current = state.value;
       if (current != null && fresh.date.isBefore(current.date)) return;
-      state = AsyncData(fresh);
+      state = AsyncData(fresh.keepingShabadOf(current));
     } catch (e, st) {
       if (ref.mounted && !state.hasValue) state = AsyncError(e, st);
     } finally {
@@ -248,13 +249,17 @@ final hukamnamaProvider = AsyncNotifierProvider<HukamnamaController, Hukamnama>(
 /// An earlier day never changes, so a text that was read stays for the rest of
 /// the session and reopening the day asks nothing. It is not stored on disk:
 /// the stored text is today's, for the controller above and the home screen
-/// widget. A failure is not kept, and nothing retries it behind the reader's
+/// widget. A text that came without its line meanings, while the mirror should
+/// have them, is not kept either: the next opening asks again, so 1 slow answer
+/// does not hide them for the session. A failure is not kept, and nothing retries it behind the reader's
 /// back. The reader has a retry button, which invalidates this.
 final hukamnamaForDayProvider =
     FutureProvider.autoDispose.family<Hukamnama, DateTime>(
   (ref, day) async {
     final read = await ref.watch(hukamnamaServiceProvider).fetch(day);
-    ref.keepAlive();
+    final today = sgpcDayOf(ref.read(clockProvider)());
+    final mirrored = today.difference(day).inDays <= kHukamnamaWebArchiveDays;
+    if (read.shabad != null || !mirrored) ref.keepAlive();
     return read;
   },
   retry: (retryCount, error) => null,
