@@ -25,14 +25,38 @@
 //
 // It writes DIR/live.json, and adds a line to DIR/events.jsonl each time a
 // stream starts or ends, so the record of what was live, and when, builds up.
+// After a check that failed, the job runs
+//
+//   dart tool/youtube_live_check.dart --alert DIR
+//
+// which exits 1 when it is time to tell the owner (see [alertDue]).
+//
 // It imports only `dart:` libraries, so it runs with plain `dart`.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 /// The ID of SGPC's official channel, "SGPC, Sri Amritsar" (@SGPCSriAmritsar).
 /// Channels that copy it exist, so only this ID is believed.
 const kSgpcChannelId = 'UCYn6UEtQ771a_OWSiNBoG8w';
+
+/// The most streams whose own page is opened in 1 check.
+const kMaxChecks = 6;
+
+/// The most lines that events.jsonl keeps, about a year of starts and ends.
+/// The job clones the file every 5 minutes, so it must not grow for ever.
+const kMaxEventLines = 5000;
+
+/// How long 1 page may take. Every page of a check fits well inside the job's
+/// time limit, so a stalled answer fails the step and not the whole job.
+const kPageTimeout = Duration(seconds: 20);
+
+/// How old the last good answer is before the owner is told.
+const kAlertAge = Duration(hours: 1);
+
+/// How long after telling the owner before telling them again.
+const kAlertEvery = Duration(hours: 6);
 
 /// What a live stream carries.
 enum StreamKind {
@@ -100,20 +124,15 @@ List<String> liveIdsOnStreamsPage(String html) {
   void walk(Object? node) {
     if (node is Map) {
       final lockup = node['lockupViewModel'];
-      if (lockup is Map) {
-        items++;
-        final id = lockup['contentId'];
-        if (id is String && _videoId.hasMatch(id) && _marksLive(lockup)) {
-          ids.add(id);
-        }
-        return;
-      }
       final video = node['videoRenderer'];
-      if (video is Map) {
-        items++;
-        final id = video['videoId'];
-        if (id is String && _videoId.hasMatch(id) && _marksLive(video)) {
-          ids.add(id);
+      final tile = lockup is Map ? lockup : video;
+      if (tile is Map) {
+        // A tile whose id cannot be read does not count, so a list of only
+        // such tiles is an error and not "nothing is live".
+        final id = tile[lockup is Map ? 'contentId' : 'videoId'];
+        if (id is String && _videoId.hasMatch(id)) {
+          items++;
+          if (_marksLive(tile) && !ids.contains(id)) ids.add(id);
         }
         return;
       }
@@ -152,11 +171,18 @@ bool _marksLive(Map<Object?, Object?> tile) {
 
 /// The video that the channel's /live page shows, from its canonical link,
 /// or null when it shows the channel instead.
+///
+/// Throws [PageError] for a page that is neither, such as a consent or robot
+/// page.
 String? idOnLivePage(String html) {
   final canonical = RegExp(
-    r'<link rel="canonical" href="https://www\.youtube\.com/watch\?v=([A-Za-z0-9_-]{11})"',
+    r'<link rel="canonical" href="https://www\.youtube\.com/'
+    r'(?:watch\?v=([A-Za-z0-9_-]{11})"|channel/)',
   ).firstMatch(html);
-  return canonical?.group(1);
+  if (canonical == null) {
+    throw PageError('The /live page shows no video and no channel.');
+  }
+  return canonical.group(1);
 }
 
 /// A stream that its own page confirms is live on SGPC's channel.
@@ -195,7 +221,11 @@ LiveStream? checkWatchPage(String html, String videoId) {
   final player = _pageJson(html, 'ytInitialPlayerResponse');
   final status = (player['playabilityStatus'] as Map?)?['status'];
   final details = player['videoDetails'];
-  if (status != 'OK' || details is! Map) {
+  // A stream that is scheduled and has not started: /live can name one.
+  final waits = status == 'LIVE_STREAM_OFFLINE' &&
+      details is Map &&
+      details['isUpcoming'] == true;
+  if (status != 'OK' && !waits || details is! Map) {
     throw PageError('YouTube did not show $videoId: status $status.');
   }
   if (details['videoId'] != videoId) {
@@ -204,6 +234,7 @@ LiveStream? checkWatchPage(String html, String videoId) {
   if (details['channelId'] != kSgpcChannelId) {
     throw PageError('$videoId is on ${details['channelId']}, not SGPC.');
   }
+  if (waits) return null;
   final broadcast =
       ((player['microformat'] as Map?)?['playerMicroformatRenderer']
           as Map?)?['liveBroadcastDetails'] as Map?;
@@ -265,6 +296,113 @@ List<Map<String, Object?>> events(
 String _iso(DateTime t) =>
     '${t.toUtc().toIso8601String().split('.').first.replaceAll('Z', '')}Z';
 
+/// Whether to tell the owner that the check fails: the last good answer is
+/// [kAlertAge] old, or there is none, and the owner was not told in the last
+/// [kAlertEvery]. A good answer since then starts a new outage.
+bool alertDue({
+  required DateTime now,
+  DateTime? lastAnswer,
+  DateTime? lastAlert,
+}) {
+  if (lastAnswer != null && now.difference(lastAnswer) < kAlertAge) {
+    return false;
+  }
+  return lastAlert == null ||
+      (lastAnswer != null && lastAlert.isBefore(lastAnswer)) ||
+      now.difference(lastAlert) >= kAlertEvery;
+}
+
+/// The object in [file], or null when it is missing or damaged.
+Map<String, Object?>? _readObject(File file) {
+  if (!file.existsSync()) return null;
+  try {
+    final json = jsonDecode(file.readAsStringSync());
+    return json is Map<String, Object?> ? json : null;
+  } on FormatException {
+    return null;
+  }
+}
+
+/// The `--alert` step, after a check that failed. Returns 1 and notes the time
+/// in alert.json when [alertDue], else 0.
+int alert(Directory out, DateTime now) {
+  DateTime? timeIn(String name, String key) =>
+      DateTime.tryParse('${_readObject(File('${out.path}/$name'))?[key]}');
+  final lastAnswer = timeIn('live.json', 'checkedAt');
+  final age = lastAnswer == null
+      ? 'There is no good answer yet.'
+      : 'The last good answer is ${now.difference(lastAnswer).inMinutes} '
+          'minutes old.';
+  stdout.writeln('::warning::YouTube could not be checked. $age '
+      'See the "Check YouTube" step.');
+  final due = alertDue(
+    now: now,
+    lastAnswer: lastAnswer,
+    lastAlert: timeIn('alert.json', 'alertedAt'),
+  );
+  if (!due) return 0;
+  out.createSync(recursive: true);
+  File('${out.path}/alert.json')
+      .writeAsStringSync('${jsonEncode({'alertedAt': _iso(now)})}\n');
+  return 1;
+}
+
+/// Adds [lines] to [file], and drops the oldest ones past [kMaxEventLines].
+void _appendEvents(File file, List<Map<String, Object?>> lines) {
+  if (lines.isEmpty) return;
+  final all = [
+    if (file.existsSync())
+      ...const LineSplitter().convert(file.readAsStringSync()),
+    for (final line in lines) jsonEncode(line),
+  ];
+  final from = all.length > kMaxEventLines ? all.length - kMaxEventLines : 0;
+  file.writeAsStringSync(all.skip(from).map((l) => '$l\n').join());
+}
+
+/// 1 check: asks YouTube by [fetch] and writes the answer into [out]. Throws,
+/// and writes nothing, when it cannot check.
+Future<void> check({
+  required Future<String> Function(String url) fetch,
+  required Directory out,
+  required DateTime now,
+}) async {
+  const channel = 'https://www.youtube.com/channel/$kSgpcChannelId';
+  final marked = liveIdsOnStreamsPage(await fetch('$channel/streams'));
+  // The /live page is a second opinion. When it shows a stream that the
+  // streams page did not mark, the badge has changed shape, and the page's
+  // own check below still decides. It goes first, so the limit keeps it.
+  final fromLive = idOnLivePage(await fetch('$channel/live'));
+  final ids = <String>{if (fromLive != null) fromLive, ...marked}.toList();
+  if (ids.length > kMaxChecks) {
+    stderr.writeln('Not checked: ${ids.skip(kMaxChecks).join(', ')}.');
+  }
+
+  final live = <LiveStream>[];
+  for (final id in ids.take(kMaxChecks)) {
+    final stream = checkWatchPage(
+      await fetch('https://www.youtube.com/watch?v=$id'),
+      id,
+    );
+    stdout.writeln(stream == null
+        ? '$id: not live'
+        : '$id: live, ${stream.kind.name}, "${stream.title}"');
+    if (stream != null) live.add(stream);
+  }
+
+  final file = File('${out.path}/live.json');
+  final lines = events(_readObject(file), live, now);
+  out.createSync(recursive: true);
+  // The events go first: live.json is what the next run compares with, so
+  // writing it first would lose them when the append fails.
+  _appendEvents(File('${out.path}/events.jsonl'), lines);
+  file.writeAsStringSync(
+    '${const JsonEncoder.withIndent('  ').convert(liveJson(live, now))}\n',
+  );
+  stdout.writeln(
+      'Live: ${live.isEmpty ? 'nothing' : live.map((s) => s.kind.name).join(', ')}. '
+      '${lines.length} start or end events.');
+}
+
 Future<String> _get(HttpClient client, String url) async {
   final request = await client.getUrl(Uri.parse(url));
   request.headers
@@ -280,63 +418,34 @@ Future<String> _get(HttpClient client, String url) async {
 }
 
 Future<void> main(List<String> args) async {
+  if (args.length == 2 && args[0] == '--alert') {
+    exitCode = alert(Directory(args[1]), DateTime.now().toUtc());
+    return;
+  }
   if (args.length != 2 || args[0] != '--out') {
-    stderr.writeln('usage: dart tool/youtube_live_check.dart --out DIR');
+    stderr.writeln(
+        'usage: dart tool/youtube_live_check.dart --out DIR | --alert DIR');
     exitCode = 64;
     return;
   }
-  final out = Directory(args[1]);
   final client = HttpClient()
     ..userAgent = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 '
         '(KHTML, like Gecko) Chrome/130.0 Safari/537.36'
-    ..connectionTimeout = const Duration(seconds: 20);
+    ..connectionTimeout = kPageTimeout;
   try {
-    const channel = 'https://www.youtube.com/channel/$kSgpcChannelId';
-    final ids = liveIdsOnStreamsPage(await _get(client, '$channel/streams'));
-    // The /live page is a second opinion. When it shows a stream that the
-    // streams page did not mark, the badge has changed shape, and the page's
-    // own check below still decides.
-    final fromLive = idOnLivePage(await _get(client, '$channel/live'));
-    if (fromLive != null && !ids.contains(fromLive)) ids.add(fromLive);
-
-    final live = <LiveStream>[];
-    for (final id in ids.take(6)) {
-      final stream = checkWatchPage(
-        await _get(client, 'https://www.youtube.com/watch?v=$id'),
-        id,
-      );
-      stdout.writeln(stream == null
-          ? '$id: not live'
-          : '$id: live, ${stream.kind.name}, "${stream.title}"');
-      if (stream != null) live.add(stream);
-    }
-
-    final now = DateTime.now().toUtc();
-    final file = File('${out.path}/live.json');
-    Map<String, Object?>? before;
-    if (file.existsSync()) {
-      try {
-        before = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
-      } on FormatException {
-        before = null;
-      }
-    }
-    final lines = events(before, live, now);
-    out.createSync(recursive: true);
-    file.writeAsStringSync(
-      '${const JsonEncoder.withIndent('  ').convert(liveJson(live, now))}\n',
+    await check(
+      fetch: (url) => _get(client, url).timeout(kPageTimeout),
+      out: Directory(args[1]),
+      now: DateTime.now().toUtc(),
     );
-    if (lines.isNotEmpty) {
-      File('${out.path}/events.jsonl').writeAsStringSync(
-        lines.map((l) => '${jsonEncode(l)}\n').join(),
-        mode: FileMode.append,
-      );
-    }
-    stdout.writeln(
-        'Live: ${live.isEmpty ? 'nothing' : live.map((s) => s.kind.name).join(', ')}. '
-        '${lines.length} start or end events.');
   } on PageError catch (e) {
     stderr.writeln(e.message);
+    exitCode = 1;
+  } on TimeoutException {
+    stderr.writeln('YouTube took too long to answer.');
+    exitCode = 1;
+  } on FileSystemException catch (e) {
+    stderr.writeln('Could not read or write the answer: $e');
     exitCode = 1;
   } on IOException catch (e) {
     stderr.writeln('Could not reach YouTube: $e');

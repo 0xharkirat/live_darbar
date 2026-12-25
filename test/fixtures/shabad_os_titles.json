@@ -1,0 +1,802 @@
+{
+  "_note": "Rows cut from the Shabad OS database 5.0.0-next.0 for the headings of Asa ki Var and Sukhmani: the first lines of the groups MK1, GK0, 37N, 3JA, J9V and 45C with their bani rows (ASKV, SKMI), and 1 verse that has no pause mark and no number. The tables and columns are the database's own.",
+  "lines": [
+    {
+      "id": "00VA",
+      "line_group_id": "3JA",
+      "line_group_order": 4
+    },
+    {
+      "id": "02VL",
+      "line_group_id": "45C",
+      "line_group_order": 4
+    },
+    {
+      "id": "13HW",
+      "line_group_id": "45C",
+      "line_group_order": 2
+    },
+    {
+      "id": "26X1",
+      "line_group_id": "3JA",
+      "line_group_order": 7
+    },
+    {
+      "id": "2PQF",
+      "line_group_id": "MK1",
+      "line_group_order": 2
+    },
+    {
+      "id": "2U2F",
+      "line_group_id": "3JA",
+      "line_group_order": 6
+    },
+    {
+      "id": "3APK",
+      "line_group_id": "J9V",
+      "line_group_order": 7
+    },
+    {
+      "id": "3XNE",
+      "line_group_id": "GK0",
+      "line_group_order": 3
+    },
+    {
+      "id": "4UK9",
+      "line_group_id": "GK0",
+      "line_group_order": 6
+    },
+    {
+      "id": "5006",
+      "line_group_id": "MK1",
+      "line_group_order": 3
+    },
+    {
+      "id": "6CBR",
+      "line_group_id": "3JA",
+      "line_group_order": 5
+    },
+    {
+      "id": "6CSW",
+      "line_group_id": "GK0",
+      "line_group_order": 4
+    },
+    {
+      "id": "6JS7",
+      "line_group_id": "J9V",
+      "line_group_order": 3
+    },
+    {
+      "id": "6PW0",
+      "line_group_id": "J9V",
+      "line_group_order": 4
+    },
+    {
+      "id": "6WX1",
+      "line_group_id": "GK0",
+      "line_group_order": 1
+    },
+    {
+      "id": "79KY",
+      "line_group_id": "37N",
+      "line_group_order": 6
+    },
+    {
+      "id": "ALLL",
+      "line_group_id": "3JA",
+      "line_group_order": 10
+    },
+    {
+      "id": "B5UP",
+      "line_group_id": "45C",
+      "line_group_order": 1
+    },
+    {
+      "id": "CRZ2",
+      "line_group_id": "37N",
+      "line_group_order": 1
+    },
+    {
+      "id": "DAWB",
+      "line_group_id": "3JA",
+      "line_group_order": 1
+    },
+    {
+      "id": "ELF9",
+      "line_group_id": "3JA",
+      "line_group_order": 2
+    },
+    {
+      "id": "HP4N",
+      "line_group_id": "3JA",
+      "line_group_order": 8
+    },
+    {
+      "id": "KQSY",
+      "line_group_id": "J9V",
+      "line_group_order": 5
+    },
+    {
+      "id": "MMX1",
+      "line_group_id": "GK0",
+      "line_group_order": 5
+    },
+    {
+      "id": "N1D0",
+      "line_group_id": "37N",
+      "line_group_order": 4
+    },
+    {
+      "id": "NALP",
+      "line_group_id": "37N",
+      "line_group_order": 7
+    },
+    {
+      "id": "RCNG",
+      "line_group_id": "D3W",
+      "line_group_order": 1
+    },
+    {
+      "id": "RWU7",
+      "line_group_id": "MK1",
+      "line_group_order": 1
+    },
+    {
+      "id": "T6W3",
+      "line_group_id": "3JA",
+      "line_group_order": 3
+    },
+    {
+      "id": "T8EY",
+      "line_group_id": "3JA",
+      "line_group_order": 9
+    },
+    {
+      "id": "UR26",
+      "line_group_id": "J9V",
+      "line_group_order": 2
+    },
+    {
+      "id": "VHFF",
+      "line_group_id": "J9V",
+      "line_group_order": 6
+    },
+    {
+      "id": "WEC7",
+      "line_group_id": "J9V",
+      "line_group_order": 1
+    },
+    {
+      "id": "WVMZ",
+      "line_group_id": "37N",
+      "line_group_order": 2
+    },
+    {
+      "id": "X3Y5",
+      "line_group_id": "37N",
+      "line_group_order": 5
+    },
+    {
+      "id": "XUVA",
+      "line_group_id": "GK0",
+      "line_group_order": 2
+    },
+    {
+      "id": "ZELJ",
+      "line_group_id": "37N",
+      "line_group_order": 3
+    },
+    {
+      "id": "ZTQM",
+      "line_group_id": "45C",
+      "line_group_order": 3
+    }
+  ],
+  "asset_lines": [
+    {
+      "asset_id": "SSA2",
+      "line_id": "NALP",
+      "type": "primary",
+      "data": "ਕਲਜੁਗਿ ਰਥੁ ਅਗਨਿ ਕਾ; ਕੂੜੁ ਅਗੈ ਰਥਵਾਹੁ ॥੧॥",
+      "additional": "{\"type\":\"primary\",\"page\":470,\"line\":3}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "N1D0",
+      "type": "primary",
+      "data": "ਸਤਜੁਗਿ. ਰਥੁ ਸੰਤੋਖ ਕਾ; ਧਰਮੁ ਅਗੈ ਰਥਵਾਹੁ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":470,\"line\":2}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "B5UP",
+      "type": "primary",
+      "data": "ਅਸਟਪਦੀ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":262,\"line\":9}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "HP4N",
+      "type": "primary",
+      "data": "ਵਡੀ ਵਡਿਆਈ; ਜਾ ਆਪੇ ਆਪਿ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":463,\"line\":12}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "KQSY",
+      "type": "primary",
+      "data": "ਜੁਗਾਦਿ ਗੁਰਏ; ਨਮਹ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":262,\"line\":9}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "26X1",
+      "type": "primary",
+      "data": "ਵਡੀ ਵਡਿਆਈ; ਜਾ. ਪੁਛਿ ਨ ਦਾਤਿ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":463,\"line\":11}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "2PQF",
+      "type": "primary",
+      "data": "ਆਸਾ ਮਹਲਾ ੪ ਛੰਤ ਘਰੁ ੪ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":448,\"line\":17}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "2U2F",
+      "type": "primary",
+      "data": "ਵਡੀ ਵਡਿਆਈ; ਬੁਝੈ ਸਭਿ ਭਾਉ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":463,\"line\":11}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "00VA",
+      "type": "primary",
+      "data": "ਵਡੀ ਵਡਿਆਈ; ਜਾ ਨਿਹਚਲ ਥਾਉ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":463,\"line\":10}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "02VL",
+      "type": "primary",
+      "data": "ਸਿਮਰਉ ਜਾਸੁ; ਬਿਸੁੰਭਰ ਏਕੈ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":262,\"line\":10}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "13HW",
+      "type": "primary",
+      "data": "ਸਿਮਰਉ. ਸਿਮਰਿ ਸਿਮਰਿ; ਸੁਖੁ ਪਾਵਉ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":262,\"line\":10}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "ALLL",
+      "type": "primary",
+      "data": "ਕੀਤਾ ਕਰਣਾ; ਸਰਬ ਰਜਾਇ ॥੨॥",
+      "additional": "{\"type\":\"primary\",\"page\":463,\"line\":12}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "VHFF",
+      "type": "primary",
+      "data": "ਸਤਿਗੁਰਏ; ਨਮਹ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":262,\"line\":9}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "X3Y5",
+      "type": "primary",
+      "data": "ਤ੍ਰੇਤੈ ਰਥੁ ਜਤੈ ਕਾ; ਜੋਰੁ ਅਗੈ ਰਥਵਾਹੁ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":470,\"line\":2}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "XUVA",
+      "type": "primary",
+      "data": "ਆਸਾ ਮਹਲਾ ੧ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":462,\"line\":18}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "79KY",
+      "type": "primary",
+      "data": "ਦੁਆਪੁਰਿ ਰਥੁ ਤਪੈ ਕਾ; ਸਤੁ ਅਗੈ ਰਥਵਾਹੁ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":470,\"line\":3}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "WEC7",
+      "type": "primary",
+      "data": "ਗਉੜੀ ਸੁਖਮਨੀ ਮਃ ੫ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":262,\"line\":8}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "WVMZ",
+      "type": "primary",
+      "data": "ਨਾਨਕ. ਮੇਰੁ ਸਰੀਰ ਕਾ; ਇਕੁ ਰਥੁ ਇਕੁ ਰਥਵਾਹੁ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":470,\"line\":1}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "ZTQM",
+      "type": "primary",
+      "data": "ਕਲਿ ਕਲੇਸ; ਤਨ ਮਾਹਿ ਮਿਟਾਵਉ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":262,\"line\":10}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "ZELJ",
+      "type": "primary",
+      "data": "ਜੁਗੁ ਜੁਗੁ ਫੇਰਿ ਵਟਾਈਅਹਿ; ਗਿਆਨੀ ਬੁਝਹਿ ਤਾਹਿ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":470,\"line\":1}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "RWU7",
+      "type": "primary",
+      "data": "ੴ ਸਤਿਗੁਰ ਪ੍ਰਸਾਦਿ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":448,\"line\":17}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "RCNG",
+      "type": "primary",
+      "data": "ਗੁਰ ਪਰਸਾਦੀ ਰੰਗੇ ਰਾਤਾ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":945,\"line\":5}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "UR26",
+      "type": "primary",
+      "data": "ਸਲੋਕੁ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":262,\"line\":8}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "3APK",
+      "type": "primary",
+      "data": "ਸ੍ਰੀ ਗੁਰਦੇਵਏ; ਨਮਹ ॥੧॥",
+      "additional": "{\"type\":\"primary\",\"page\":262,\"line\":9}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "3XNE",
+      "type": "primary",
+      "data": "ਵਾਰ ਸਲੋਕਾ ਨਾਲਿ, ਸਲੋਕ ਭੀ ਮਹਲੇ ਪਹਿਲੇ ਕੇ ਲਿਖੇ; ਟੁੰਡੇ ਅਸ ਰਾਜੈ ਕੀ, ਧੁਨੀ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":462,\"line\":18}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "6CBR",
+      "type": "primary",
+      "data": "ਵਡੀ ਵਡਿਆਈ; ਜਾਣੈ ਆਲਾਉ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":463,\"line\":11}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "6CSW",
+      "type": "primary",
+      "data": "ਸਲੋਕੁ ਮਃ ੧ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":462,\"line\":19}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "6JS7",
+      "type": "primary",
+      "data": "ੴ ਸਤਿਗੁਰ ਪ੍ਰਸਾਦਿ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":262,\"line\":8}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "6PW0",
+      "type": "primary",
+      "data": "ਆਦਿ ਗੁਰਏ; ਨਮਹ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":262,\"line\":9}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "6WX1",
+      "type": "primary",
+      "data": "ੴ ਸਤਿ ਨਾਮੁ ਕਰਤਾ ਪੁਰਖੁ ਨਿਰਭਉ ਨਿਰਵੈਰੁ ਅਕਾਲ ਮੂਰਤਿ ਅਜੂਨੀ ਸੈਭੰ ਗੁਰ ਪ੍ਰਸਾਦਿ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":462,\"line\":17}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "5006",
+      "type": "primary",
+      "data": "ਹਰਿ ਅੰਮ੍ਰਿਤ ਭਿੰਨੇ ਲੋਇਣਾ; ਮਨੁ ਪ੍ਰੇਮਿ ਰਤੰਨਾ ਰਾਮ ਰਾਜੇ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":448,\"line\":17}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "DAWB",
+      "type": "primary",
+      "data": "ਮਃ ੧ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":463,\"line\":10}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "MMX1",
+      "type": "primary",
+      "data": "ਬਲਿਹਾਰੀ ਗੁਰ ਆਪਣੇ; ਦਿਉਹਾੜੀ ਸਦ ਵਾਰ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":462,\"line\":19}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "CRZ2",
+      "type": "primary",
+      "data": "ਸਲੋਕੁ ਮਃ ੧ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":470,\"line\":1}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "4UK9",
+      "type": "primary",
+      "data": "ਜਿਨਿ. ਮਾਣਸ ਤੇ ਦੇਵਤੇ ਕੀਏ; ਕਰਤ. ਨ ਲਾਗੀ ਵਾਰ ॥੧॥",
+      "additional": "{\"type\":\"primary\",\"page\":462,\"line\":19}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "ELF9",
+      "type": "primary",
+      "data": "ਵਡੀ ਵਡਿਆਈ; ਜਾ ਵਡਾ ਨਾਉ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":463,\"line\":10}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "T8EY",
+      "type": "primary",
+      "data": "ਨਾਨਕ; ਕਾਰ. ਨ ਕਥਨੀ ਜਾਇ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":463,\"line\":12}",
+      "priority": 1
+    },
+    {
+      "asset_id": "SSA2",
+      "line_id": "T6W3",
+      "type": "primary",
+      "data": "ਵਡੀ ਵਡਿਆਈ; ਜਾ ਸਚੁ ਨਿਆਉ ॥",
+      "additional": "{\"type\":\"primary\",\"page\":463,\"line\":10}",
+      "priority": 1
+    }
+  ],
+  "line_groups": [
+    {
+      "id": "37N",
+      "author_id": "NANK",
+      "section_id": "GAS9",
+      "section_order": 357
+    },
+    {
+      "id": "3JA",
+      "author_id": "NANK",
+      "section_id": "GAS9",
+      "section_order": 321
+    },
+    {
+      "id": "45C",
+      "author_id": "ARJN",
+      "section_id": "F6EB",
+      "section_order": 421
+    },
+    {
+      "id": "D3W",
+      "author_id": "NANK",
+      "section_id": "87DX",
+      "section_order": 167
+    },
+    {
+      "id": "GK0",
+      "author_id": "NANK",
+      "section_id": "GAS9",
+      "section_order": 316
+    },
+    {
+      "id": "J9V",
+      "author_id": "ARJN",
+      "section_id": "F6EB",
+      "section_order": 420
+    },
+    {
+      "id": "MK1",
+      "author_id": "RAMD",
+      "section_id": "GAS9",
+      "section_order": 290
+    }
+  ],
+  "sections": [
+    {
+      "id": "87DX",
+      "source_id": "SGGS",
+      "source_order": 22,
+      "name": "{\"Latn\":\"Raag Raamkalee\"}",
+      "description": "{\"en\":\"The emotions in Ramkali are like those of a wise teacher disciplining their student. The student is aware of the pain of learning, but is still conscious of the fact that ultimately it is for the best. In this way Ramkali conveys the change from all that we are familiar with, to something we are certain will be better.\"}"
+    },
+    {
+      "id": "F6EB",
+      "source_id": "SGGS",
+      "source_order": 7,
+      "name": "{\"Latn\":\"Raag Gauree\"}",
+      "description": "{\"en\":\"Gauri creates a mood where the listener is encouraged to strive harder in order to achieve an objective. However, the encouragement given by the Raag does not allow the ego to increase. This therefore creates the atmosphere where the listener is encouraged, but still prevented from becoming arrogant and self-important.\"}"
+    },
+    {
+      "id": "GAS9",
+      "source_id": "SGGS",
+      "source_order": 8,
+      "name": "{\"Latn\":\"Raag Aasaa\"}",
+      "description": "{\"en\":\"Aasaa has strong emotions of inspiration and courage. This Raag gives the listener the determination and ambition to put aside any excuses and to proceed with the necessary action to achieve the aim. It generates feelings of passion and zeal to succeed and the energy generated from these feelings enables the listener to find the strength from within to achieve success, even when the achievement seems difficult. The determined mood of this Raag ensures that failure is not an option and motivates the listener to be inspired.\"}"
+    }
+  ],
+  "banis": [
+    {
+      "id": "ASKV",
+      "name": "{\"Latn\":\"Asa Ki Var\",\"Guru\":\"ਆਸਾ ਕੀ ਵਾਰ\"}"
+    },
+    {
+      "id": "SKMI",
+      "name": "{\"Latn\":\"Sukhmani Sahib\",\"Guru\":\"ਸੁਖਮਨੀ ਸਾਹਿਬ\"}"
+    }
+  ],
+  "bani_lines": [
+    {
+      "bani_id": "ASKV",
+      "line_id": "RWU7",
+      "section_order": 1,
+      "line_order": 1
+    },
+    {
+      "bani_id": "ASKV",
+      "line_id": "2PQF",
+      "section_order": 1,
+      "line_order": 2
+    },
+    {
+      "bani_id": "ASKV",
+      "line_id": "5006",
+      "section_order": 1,
+      "line_order": 3
+    },
+    {
+      "bani_id": "ASKV",
+      "line_id": "6WX1",
+      "section_order": 2,
+      "line_order": 1
+    },
+    {
+      "bani_id": "ASKV",
+      "line_id": "XUVA",
+      "section_order": 2,
+      "line_order": 2
+    },
+    {
+      "bani_id": "ASKV",
+      "line_id": "3XNE",
+      "section_order": 2,
+      "line_order": 3
+    },
+    {
+      "bani_id": "ASKV",
+      "line_id": "6CSW",
+      "section_order": 2,
+      "line_order": 4
+    },
+    {
+      "bani_id": "ASKV",
+      "line_id": "MMX1",
+      "section_order": 2,
+      "line_order": 5
+    },
+    {
+      "bani_id": "ASKV",
+      "line_id": "4UK9",
+      "section_order": 2,
+      "line_order": 6
+    },
+    {
+      "bani_id": "ASKV",
+      "line_id": "DAWB",
+      "section_order": 4,
+      "line_order": 14
+    },
+    {
+      "bani_id": "ASKV",
+      "line_id": "ELF9",
+      "section_order": 4,
+      "line_order": 15
+    },
+    {
+      "bani_id": "ASKV",
+      "line_id": "T6W3",
+      "section_order": 4,
+      "line_order": 16
+    },
+    {
+      "bani_id": "ASKV",
+      "line_id": "00VA",
+      "section_order": 4,
+      "line_order": 17
+    },
+    {
+      "bani_id": "ASKV",
+      "line_id": "6CBR",
+      "section_order": 4,
+      "line_order": 18
+    },
+    {
+      "bani_id": "ASKV",
+      "line_id": "2U2F",
+      "section_order": 4,
+      "line_order": 19
+    },
+    {
+      "bani_id": "ASKV",
+      "line_id": "26X1",
+      "section_order": 4,
+      "line_order": 20
+    },
+    {
+      "bani_id": "ASKV",
+      "line_id": "HP4N",
+      "section_order": 4,
+      "line_order": 21
+    },
+    {
+      "bani_id": "ASKV",
+      "line_id": "T8EY",
+      "section_order": 4,
+      "line_order": 22
+    },
+    {
+      "bani_id": "ASKV",
+      "line_id": "ALLL",
+      "section_order": 4,
+      "line_order": 23
+    },
+    {
+      "bani_id": "ASKV",
+      "line_id": "CRZ2",
+      "section_order": 26,
+      "line_order": 1
+    },
+    {
+      "bani_id": "ASKV",
+      "line_id": "WVMZ",
+      "section_order": 26,
+      "line_order": 2
+    },
+    {
+      "bani_id": "ASKV",
+      "line_id": "ZELJ",
+      "section_order": 26,
+      "line_order": 3
+    },
+    {
+      "bani_id": "ASKV",
+      "line_id": "N1D0",
+      "section_order": 26,
+      "line_order": 4
+    },
+    {
+      "bani_id": "ASKV",
+      "line_id": "X3Y5",
+      "section_order": 26,
+      "line_order": 5
+    },
+    {
+      "bani_id": "ASKV",
+      "line_id": "79KY",
+      "section_order": 26,
+      "line_order": 6
+    },
+    {
+      "bani_id": "ASKV",
+      "line_id": "NALP",
+      "section_order": 26,
+      "line_order": 7
+    },
+    {
+      "bani_id": "SKMI",
+      "line_id": "WEC7",
+      "section_order": 1,
+      "line_order": 1
+    },
+    {
+      "bani_id": "SKMI",
+      "line_id": "UR26",
+      "section_order": 1,
+      "line_order": 2
+    },
+    {
+      "bani_id": "SKMI",
+      "line_id": "6JS7",
+      "section_order": 1,
+      "line_order": 3
+    },
+    {
+      "bani_id": "SKMI",
+      "line_id": "6PW0",
+      "section_order": 1,
+      "line_order": 4
+    },
+    {
+      "bani_id": "SKMI",
+      "line_id": "KQSY",
+      "section_order": 1,
+      "line_order": 5
+    },
+    {
+      "bani_id": "SKMI",
+      "line_id": "VHFF",
+      "section_order": 1,
+      "line_order": 6
+    },
+    {
+      "bani_id": "SKMI",
+      "line_id": "3APK",
+      "section_order": 1,
+      "line_order": 7
+    },
+    {
+      "bani_id": "SKMI",
+      "line_id": "B5UP",
+      "section_order": 1,
+      "line_order": 8
+    },
+    {
+      "bani_id": "SKMI",
+      "line_id": "13HW",
+      "section_order": 1,
+      "line_order": 9
+    },
+    {
+      "bani_id": "SKMI",
+      "line_id": "ZTQM",
+      "section_order": 1,
+      "line_order": 10
+    },
+    {
+      "bani_id": "SKMI",
+      "line_id": "02VL",
+      "section_order": 1,
+      "line_order": 11
+    }
+  ]
+}

@@ -32,6 +32,9 @@ const kBarahMahaBani = 'BRMH';
 /// Barah Maha Maajh has 14 pauris: the opening, 12 months, and the closing.
 const kBarahMahaPauris = 14;
 
+/// The raag line and ੴ.
+const kBarahMahaTitleLines = 2;
+
 const _gurmukhiDigits = '੦੧੨੩੪੫੬੭੮੯';
 
 int _number(String gurmukhi) => int.parse(
@@ -65,6 +68,19 @@ List<List<String>> splitPauris(List<String> lines) {
     throw FormatException('${current.length} lines follow the last pauri.');
   }
   return pauris;
+}
+
+/// Throws [StateError] when the bani does not read as its title lines and its
+/// pauris: a lost title line, or a verse taken for one, would pass otherwise.
+void checkShape(int titleLines, int pauris) {
+  if (titleLines != kBarahMahaTitleLines) {
+    throw StateError('Barah Maha read as $titleLines title lines, '
+        'not $kBarahMahaTitleLines.');
+  }
+  if (pauris != kBarahMahaPauris) {
+    throw StateError(
+        'Barah Maha read as $pauris pauris, not $kBarahMahaPauris.');
+  }
 }
 
 Future<void> main(List<String> args) async {
@@ -107,28 +123,18 @@ JOIN bani_lines b ON b.line_id = a.line_id AND b.bani_id = '$kBarahMahaBani'
 WHERE a.type = 'translation' AND a.asset_id IN ('$kEnglishAsset', '$kPunjabiAsset')
 ORDER BY a.line_id, a.priority
 ''');
-  final english = <String, String>{};
-  final punjabi = <String, String>{};
-  for (final row in meanings) {
-    final text = (row['text'] as String).replaceAll(RegExp(r'\s+'), ' ').trim();
-    if (text.isEmpty) continue;
-    final into = row['asset'] == kEnglishAsset ? english : punjabi;
-    into.putIfAbsent(row['line'] as String, () => text);
-  }
+  final (:english, :punjabi) = meaningsByLine(meanings);
 
-  Map<String, Object?> lineJson(Map<String, Object?> row) {
-    final id = row['id'] as String;
-    final marked = splitVishraam(row['text'] as String);
-    return {
-      'id': id,
-      'ang': row['page'],
-      'gurmukhi': marked.text,
-      if (marked.vishraam.isNotEmpty)
-        'vishraam': [for (final v in marked.vishraam) v.toJson()],
-      if (english[id] != null) 'english': english[id],
-      if (punjabi[id] != null) 'punjabi': punjabi[id],
-    };
-  }
+  Map<String, Object?> json(Map<String, Object?> row) => lineJson(
+        ShabadLine(
+          id: row['id'] as String,
+          groupId: '',
+          page: row['page'] as int,
+          text: row['text'] as String,
+        ),
+        english,
+        punjabi,
+      );
 
   // The title lines open the bani: the raag line and ੴ.
   var start = 0;
@@ -137,28 +143,25 @@ ORDER BY a.line_id, a.priority
   }
   final verses = rows.sublist(start);
   final pauris = splitPauris([for (final r in verses) r['text'] as String]);
-  if (start == 0 || pauris.length != kBarahMahaPauris) {
-    throw StateError('Barah Maha read as $start title lines and '
-        '${pauris.length} pauris, not $kBarahMahaPauris.');
-  }
+  checkShape(start, pauris.length);
 
   var next = 0;
   final pauriJson = [
     for (final pauri in pauris)
-      [for (var i = 0; i < pauri.length; i++) lineJson(verses[next++])],
+      [for (var i = 0; i < pauri.length; i++) json(verses[next++])],
   ];
-  final json = {
+  final bani = {
     'source': 'Shabad OS',
     'version': kShabadOsVersion,
     'bani': kBarahMahaBani,
     'ang': rows.first['page'],
     'angEnd': rows.last['page'],
     'credits': kCredits,
-    'heading': [for (final row in rows.sublist(0, start)) lineJson(row)],
+    'heading': [for (final row in rows.sublist(0, start)) json(row)],
     'pauris': pauriJson,
   };
   File(out).writeAsStringSync(
-    '${const JsonEncoder.withIndent('  ').convert(json)}\n',
+    '${const JsonEncoder.withIndent('  ').convert(bani)}\n',
   );
   stdout.writeln('Wrote $out: $start title lines, ${pauris.length} pauris, '
       '${verses.length} lines.');

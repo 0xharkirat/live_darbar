@@ -55,9 +55,168 @@ void main() {
     });
   });
 
+  group('the streams page tiles', () {
+    String streams(List<String> tiles) => '<script>var ytInitialData = '
+        '{"contents": [${tiles.join(',')}]};</script>';
+    String renderer(String id, String badge) =>
+        '{"videoRenderer": {"videoId": "$id", "badges": [{"style": "$badge"}]}}';
+
+    test('reads a videoRenderer with the LIVE_NOW badge, once', () {
+      final live = renderer('AAAAAAAAAAA', 'BADGE_STYLE_TYPE_LIVE_NOW');
+      expect(
+        liveIdsOnStreamsPage(streams(
+            [live, renderer('BBBBBBBBBBB', 'BADGE_STYLE_TYPE_SIMPLE'), live])),
+        ['AAAAAAAAAAA'],
+      );
+    });
+
+    test('is an error when no tile has an id that can be read', () {
+      expect(
+        () => liveIdsOnStreamsPage(streams([
+          '{"lockupViewModel": {"newId": "AAAAAAAAAAA"}}',
+          '{"videoRenderer": {}}',
+        ])),
+        throwsA(isA<PageError>()),
+      );
+    });
+  });
+
+  group('a check', () {
+    late Directory out;
+    setUp(() {
+      out = Directory.systemTemp.createTempSync('youtube_live_test');
+      addTearDown(() => out.deleteSync(recursive: true));
+    });
+
+    File file(String name) => File('${out.path}/$name');
+    final at = DateTime.utc(2026, 11, 7, 11, 30);
+
+    Future<String> Function(String) pages({
+      String? streams,
+      String? live,
+      String? watch,
+      List<String>? asked,
+    }) =>
+        (url) async {
+          asked?.add(url);
+          if (url.endsWith('/streams')) return streams ?? page('streams_page');
+          if (url.endsWith('/live')) return live ?? page('live_page');
+          return watch ?? page('watch_audio_page');
+        };
+
+    test('writes the answer and appends the start of a stream', () async {
+      file('events.jsonl').writeAsStringSync('{"old":1}\n');
+      await check(fetch: pages(), out: out, now: at);
+
+      expect(file('live.json').readAsStringSync(), contains('7M4WO8CokSA'));
+      final events = file('events.jsonl').readAsLinesSync();
+      expect(events, hasLength(2));
+      expect(events.first, '{"old":1}');
+      expect(events.last, contains('"start"'));
+    });
+
+    test('keeps only the newest events', () async {
+      file('events.jsonl')
+          .writeAsStringSync('{"old":1}\n' * kMaxEventLines);
+      await check(fetch: pages(), out: out, now: at);
+
+      final events = file('events.jsonl').readAsLinesSync();
+      expect(events, hasLength(kMaxEventLines));
+      expect(events.last, contains('"start"'));
+    });
+
+    test('reads past a damaged earlier answer', () async {
+      file('live.json').writeAsStringSync('[1]');
+      await check(fetch: pages(), out: out, now: at);
+      expect(file('live.json').readAsStringSync(), contains('checkedAt'));
+    });
+
+    test('writes nothing when a page cannot be read', () async {
+      await expectLater(
+        check(fetch: pages(watch: '<html></html>'), out: out, now: at),
+        throwsA(isA<PageError>()),
+      );
+      expect(out.listSync(), isEmpty);
+    });
+
+    test('adds the stream of /live to those of the streams page, first',
+        () async {
+      final asked = <String>[];
+      // The streams page marks another stream, whose page is about the wrong
+      // video, so the check stops there.
+      final other =
+          page('streams_page').replaceAll('7M4WO8CokSA', 'BBBBBBBBBBB');
+      await expectLater(
+        check(fetch: pages(streams: other, asked: asked), out: out, now: at),
+        throwsA(isA<PageError>()),
+      );
+      expect(asked.skip(2), [
+        endsWith('v=7M4WO8CokSA'),
+        endsWith('v=BBBBBBBBBBB'),
+      ]);
+    });
+
+    test('a scheduled stream on /live does not fail the run', () async {
+      // The shape of a real scheduled stream's page, 25 December 2026.
+      const waiting = '<script>var ytInitialPlayerResponse = '
+          '{"playabilityStatus": {"status": "LIVE_STREAM_OFFLINE"}, '
+          '"videoDetails": {"videoId": "CCCCCCCCCCC", "isUpcoming": true, '
+          '"channelId": "$kSgpcChannelId"}};</script>';
+      await check(
+        fetch: (url) async {
+          if (url.contains('v=CCCCCCCCCCC')) return waiting;
+          if (url.endsWith('/live')) {
+            return '<link rel="canonical" '
+                'href="https://www.youtube.com/watch?v=CCCCCCCCCCC">';
+          }
+          return pages()(url);
+        },
+        out: out,
+        now: at,
+      );
+      final answer = file('live.json').readAsStringSync();
+      expect(answer, contains('7M4WO8CokSA'));
+      expect(answer, isNot(contains('CCCCCCCCCCC')));
+    });
+  });
+
+  group('telling the owner', () {
+    final now = DateTime.utc(2026, 11, 7, 12);
+    DateTime ago(int minutes) => now.subtract(Duration(minutes: minutes));
+
+    test('starts when the answer is 1 hour old, or when there is none', () {
+      expect(alertDue(now: now, lastAnswer: ago(59)), isFalse);
+      expect(alertDue(now: now, lastAnswer: ago(60)), isTrue);
+      expect(alertDue(now: now, lastAnswer: ago(600)), isTrue);
+      expect(alertDue(now: now), isTrue);
+    });
+
+    test('comes again each 6 hours, and at once for a new outage', () {
+      expect(alertDue(now: now, lastAlert: ago(359)), isFalse);
+      expect(alertDue(now: now, lastAlert: ago(360)), isTrue);
+      expect(alertDue(now: now, lastAnswer: ago(90), lastAlert: ago(120)),
+          isTrue);
+      expect(alertDue(now: now, lastAnswer: ago(400), lastAlert: ago(30)),
+          isFalse);
+    });
+
+    test('notes the time, so the next run stays quiet', () {
+      final out = Directory.systemTemp.createTempSync('youtube_alert_test');
+      addTearDown(() => out.deleteSync(recursive: true));
+      expect(alert(out, now), 1);
+      expect(alert(out, now.add(const Duration(minutes: 5))), 0);
+      expect(alert(out, now.add(const Duration(hours: 6))), 1);
+    });
+  });
+
   group('the /live page', () {
     test('names the stream it shows', () {
       expect(idOnLivePage(page('live_page')), '7M4WO8CokSA');
+    });
+
+    test('is an error for a page that shows neither', () {
+      expect(() => idOnLivePage('<html>Before you continue</html>'),
+          throwsA(isA<PageError>()));
     });
 
     test('names none when it shows the channel', () {

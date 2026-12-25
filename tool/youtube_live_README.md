@@ -1,7 +1,7 @@
 # YouTube live
 
 This branch says which of SGPC's YouTube streams are live now.
-The Live Darbar app reads it, and opens the live kirtan video.
+The Live Darbar app reads it, and opens the live kirtan video, or else the live katha video.
 
 Do not edit it by hand.
 A GitHub Actions job writes it every 5 minutes.
@@ -17,6 +17,8 @@ The job is `.github/workflows/youtube-live.yml` on the `main` branch, and it run
     The list is empty when nothing is live.
 - `events.jsonl`: 1 line each time a stream starts or ends, with the time of the check that saw it.
   It is the record of what SGPC streamed, and when.
+  It keeps the last 5,000 lines.
+- `alert.json`: when the job last failed a run to tell the owner. It appears only after an outage.
 
 ## Kinds
 
@@ -36,5 +38,6 @@ When the job cannot read a page, it writes nothing.
 It never writes "nothing is live" when it could not check.
 The branch then keeps the last good answer, and `checkedAt` grows old.
 The app trusts `live.json` for 20 minutes after `checkedAt`, and then falls back to its timetable.
+A run fails, and GitHub emails the owner, when the last good answer is 1 hour old or there is none, and then each 6 hours.
 
 The branch holds 1 commit, which each run replaces.

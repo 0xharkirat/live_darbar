@@ -11,10 +11,16 @@ final shabadOsFixture = jsonDecode(
 ) as Map<String, dynamic>;
 
 /// Rows cut the same way for 7 November 2026: every Gurmukhi line on Ang 946
-/// (pauris 69 to 73 of Sidh Gosht) and the title lines at the start of the
-/// bani Sidh Gosht, on Ang 938, with the bani rows.
+/// (pauris 67 to 73 of Sidh Gosht), and the bani Sidh Gosht from its title on
+/// Ang 938 up to them, with the bani rows.
 final shabadOsSidhGosht = jsonDecode(
   File('test/fixtures/shabad_os_sidh_gosht.json').readAsStringSync(),
+) as Map<String, dynamic>;
+
+/// Rows cut the same way for the headings of Asa ki Var and Sukhmani: the
+/// first lines of some of their groups, with the bani rows.
+final shabadOsTitles = jsonDecode(
+  File('test/fixtures/shabad_os_titles.json').readAsStringSync(),
 ) as Map<String, dynamic>;
 
 /// The rows of one table of [fixture], none when it has no such table.

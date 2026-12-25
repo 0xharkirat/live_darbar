@@ -46,6 +46,25 @@ void main() {
     expect(bani.pauriFor(7).first.ang, 135);
   });
 
+  // The text is scripture, and tool/barah_maha.dart wrote it. A change here
+  // must come from a new run of the tool, and then these values change too.
+  test('holds every line as the tool wrote it', () {
+    final bani = load();
+    expect([for (final p in bani.pauris) p.length], [10, 9, 9, 9, 9, 9, 9, 9, 9, 9, 8, 9, 10, 8]);
+
+    // FNV-1a over the words and meanings of every line, in order.
+    var hash = 0x811c9dc5;
+    final all = [...bani.heading, for (final p in bani.pauris) ...p];
+    final text = [
+      for (final l in all)
+        [l.id, l.gurmukhi, l.english ?? '', l.punjabi ?? ''].join('|'),
+    ].join('\n');
+    for (final byte in utf8.encode(text)) {
+      hash = ((hash ^ byte) * 0x01000193) & 0xffffffff;
+    }
+    expect(hash, 0xb2f9939d);
+  });
+
   test('has the Punjabi and the English meaning of every line', () {
     for (final pauri in load().pauris) {
       for (final line in pauri) {

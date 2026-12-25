@@ -28,6 +28,9 @@
 // - `--days N`: how many days to copy, today included. The default is 2,
 //   today and yesterday. At most 31.
 //
+// With a database, a run also adds lines again to older days that do not carry
+// the current stamp, a few at a time, from the SGPC answer in the day file.
+//
 // Exit codes:
 // - 0: every day is mirrored, or SGPC has not published it yet. Today is
 //   unpublished from midnight until about 05:30 IST, and that is normal. A day
@@ -53,6 +56,10 @@ const kSgpcArchiveUrl = 'https://hs.sgpc.net/hssearchhukmanamaTestCalender.php';
 
 /// How many days stay in the folder, today included.
 const kKeepDays = 31;
+
+/// The most older days that 1 run brings up to a new stamp. It keeps a run
+/// well inside the job's time limit, and the runs after it do the rest.
+const kBackfillDays = 5;
 
 /// India Standard Time, which is when SGPC's day starts. Same value as
 /// `kIndiaOffset` in the app.
@@ -298,11 +305,64 @@ Future<MirrorReport> mirror({
     }
   }
 
+  if (lines != null) {
+    await _backfill(
+      dir: dir,
+      today: today,
+      done: {
+        for (final MapEntry(:key, :value) in outcomes.entries)
+          if (value == DayOutcome.written || value == DayOutcome.unchanged)
+            '$key.json',
+      },
+      provider: lines,
+      warnings: warnings,
+      notes: lineNotes,
+    );
+  }
+
   _refreshLatest(dir);
   for (final name in namesToPrune(_names(dir), today)) {
     File('${dir.path}/$name').deleteSync();
   }
   return MirrorReport(outcomes, warnings, errors, lineNotes);
+}
+
+/// Adds lines again to kept days that do not carry the provider's stamp, such
+/// as the days written before [kMatcherVersion] changed. It reads SGPC's answer
+/// from the day file, so SGPC is not asked. The newest days go first, at most
+/// [kBackfillDays] in 1 run, and it stops when the provider fails.
+Future<void> _backfill({
+  required Directory dir,
+  required DateTime today,
+  required Set<String> done,
+  required LinesProvider provider,
+  required List<String> warnings,
+  required Map<String, String> notes,
+}) async {
+  final skip = {...done, ...namesToPrune(_names(dir), today)};
+  final names = [
+    for (final name in _names(dir))
+      if (dayOfFileName(name) != null && !skip.contains(name)) name,
+  ]..sort((a, b) => b.compareTo(a));
+  var left = kBackfillDays;
+  for (final name in names) {
+    if (left == 0) return;
+    final file = File('${dir.path}/$name');
+    final day = _readObject(file);
+    if (day == null || day['hukamnama'] is! Map) continue;
+    if (_hasStamp(day, provider.stamp)) continue;
+    left--;
+    final failures = warnings.length;
+    final body = await _bodyWithLines(
+      reply: SgpcReply(200, file.readAsBytesSync()),
+      file: file,
+      provider: provider,
+      warnings: warnings,
+      note: (text) => notes[name.substring(0, 10)] = text,
+    );
+    if (warnings.length > failures) return;
+    _writeIfChanged(file, SgpcReply(200, body));
+  }
 }
 
 /// The two keys that [_bodyWithLines] adds to SGPC's answer.
@@ -508,6 +568,11 @@ Future<void> main(List<String> args) async {
     stdout.writeln(
       '${entry.key}: ${entry.value.name}${note == null ? '' : ' (lines: $note)'}',
     );
+  }
+  for (final MapEntry(:key, :value) in report.lineNotes.entries) {
+    if (!report.outcomes.containsKey(key)) {
+      stdout.writeln('$key: an older day (lines: $value)');
+    }
   }
   for (final (level, message) in [
     for (final m in report.warnings) ('warning', m),

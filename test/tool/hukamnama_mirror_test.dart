@@ -528,6 +528,47 @@ void main() {
       expect(read('2026-11-02.json')['shabad'], containsPair('matcher', 2));
     });
 
+    test('brings older days up to the new stamp, without asking SGPC',
+        () async {
+      await run(recorded, _FakeLines(), days: 10);
+      final newer = _FakeLines(stamp: {
+        ..._FakeLines.defaultStamp,
+        'matcher': 2,
+      });
+      final asked = <String>[];
+      Future<SgpcReply> answer(String day) {
+        asked.add(day);
+        return recorded(day);
+      }
+
+      final first = await run(answer, newer);
+      expect(asked, ['2026-11-01', '2026-11-02']);
+      // 2 days that SGPC was asked for, and the newest of the older ones.
+      expect(newer.asked, hasLength(2 + kBackfillDays));
+      expect(read('2026-10-31.json')['shabad'], containsPair('matcher', 2));
+      expect(read('2026-10-24.json')['shabad'], containsPair('matcher', 1));
+      expect(first.lineNotes, contains('2026-10-31'));
+
+      await run(answer, newer);
+      expect(read('2026-10-24.json')['shabad'], containsPair('matcher', 2));
+      newer.asked.clear();
+      await run(answer, newer);
+      expect(newer.asked, isEmpty);
+    });
+
+    test('stops the backfill at the first failure', () async {
+      await run(recorded, _FakeLines(), days: 10);
+      final before = file('2026-10-31.json').readAsBytesSync();
+      final broken = _FakeLines(
+        failWith: 'no database',
+        stamp: {..._FakeLines.defaultStamp, 'matcher': 2},
+      );
+      final report = await run(recorded, broken);
+      expect(report.exitCode, 0);
+      expect(broken.asked, hasLength(3));
+      expect(file('2026-10-31.json').readAsBytesSync(), before);
+    });
+
     test('adds lines to a day that an earlier run wrote without them',
         () async {
       await run(recorded, null);

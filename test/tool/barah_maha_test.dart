@@ -5,6 +5,17 @@ import '../../tool/barah_maha.dart';
 /// The rule that cuts Barah Maha into its pauris. The real file it writes,
 /// assets/data/barah_maha.json, is checked in test/models/barah_maha_test.dart.
 void main() {
+  test('refuses a lost title line, or a verse read as one', () {
+    checkShape(2, 14);
+    expect(() => checkShape(1, 14), throwsStateError);
+    expect(() => checkShape(3, 14), throwsStateError);
+    expect(
+      () => checkShape(2, 13),
+      throwsA(isA<StateError>().having(
+          (e) => e.message, 'message', contains('13 pauris, not 14'))),
+    );
+  });
+
   group('splitPauris', () {
     test('ends each pauri at the line with its number', () {
       final pauris = splitPauris([
