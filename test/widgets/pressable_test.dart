@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:live_darbar/src/core/motion.dart';
 import 'package:live_darbar/src/core/palette.dart';
@@ -42,7 +43,51 @@ Color? _fill(WidgetTester tester) {
   return (box.decoration as ShapeDecoration).color;
 }
 
+/// Whether the keyboard focus ring is drawn.
+bool _ring(WidgetTester tester) => tester
+    .widgetList<CustomPaint>(find.descendant(
+      of: find.byType(Pressable),
+      matching: find.byType(CustomPaint),
+    ))
+    .any((p) => p.foregroundPainter != null);
+
 void main() {
+  group('a keyboard', () {
+    testWidgets('Tab shows the ring, and Enter and Space tap', (tester) async {
+      var taps = 0;
+      await _pump(tester, onTap: () => taps++);
+      expect(_ring(tester), isFalse);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(_ring(tester), isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      expect(taps, 2);
+    });
+
+    testWidgets('a touch taps once and shows no ring', (tester) async {
+      var taps = 0;
+      await _pump(tester, onTap: () => taps++);
+
+      await tester.tap(find.byKey(_target));
+      await tester.pumpAndSettle();
+
+      expect(taps, 1);
+      expect(_ring(tester), isFalse);
+    });
+
+    testWidgets('Tab passes over a button that is off', (tester) async {
+      await tester.pumpWidget(const MaterialApp(
+        home: Pressable(onTap: null, child: SizedBox(width: 80, height: 48)),
+      ));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(_ring(tester), isFalse);
+    });
+  });
+
   group('PressFill', () {
     testWidgets('is the idle colour until the finger lands', (tester) async {
       await _pump(tester);

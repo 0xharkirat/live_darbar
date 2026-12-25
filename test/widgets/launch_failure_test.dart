@@ -237,6 +237,8 @@ void main() {
           label: '${en.retry} · ${pa.retry}',
           isButton: true,
           hasTapAction: true,
+          isFocusable: true,
+          hasFocusAction: true,
           hasEnabledState: true,
           isEnabled: true,
         ),

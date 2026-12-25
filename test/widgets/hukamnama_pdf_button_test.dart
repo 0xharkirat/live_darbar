@@ -224,10 +224,14 @@ void main() {
           hasEnabledState: true,
           isEnabled: true,
           hasTapAction: true,
+          isFocusable: true,
+          hasFocusAction: true,
         ),
       );
 
       await tester.tap(find.text('SGPC PDF'));
+      await tester.pump();
+      // The focus node hears that the button is off 1 frame later.
       await tester.pump();
 
       expect(

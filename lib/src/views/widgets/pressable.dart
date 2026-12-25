@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:live_darbar/src/core/motion.dart';
+import 'package:live_darbar/src/core/palette.dart';
 
 /// Anything tappable that is bigger than an icon.
 ///
@@ -17,6 +20,9 @@ import 'package:live_darbar/src/core/motion.dart';
 /// Put a [PressFill] inside it and the surface also eases to a lighter colour,
 /// a change the thumb does not hide. A row that sits in a group takes [scale]
 /// 1 and the fill alone.
+///
+/// A keyboard reaches it too: Tab moves to it, a gold ring shows where the
+/// focus is, and Enter or Space taps it. Touch never shows the ring.
 ///
 /// Under Reduce Motion the scale becomes a small dim: the feedback stays, the
 /// movement goes. With no scale there is no movement to swap, so the fill is
@@ -59,6 +65,9 @@ class Pressable extends StatefulWidget {
 class _PressableState extends State<Pressable>
     with SingleTickerProviderStateMixin {
   bool _down = false;
+
+  /// Focused, by a keyboard. Never true for touch.
+  bool _ring = false;
 
   /// The scale itself. The controller's value is the scale, and a spring
   /// drives it, so [_retarget] can start a new spring from the current value
@@ -116,6 +125,17 @@ class _PressableState extends State<Pressable>
     super.dispose();
   }
 
+  /// Enter and Space. The web sends [ButtonActivateIntent] for Enter, and every
+  /// other case is an [ActivateIntent].
+  late final _actions = <Type, Action<Intent>>{
+    ActivateIntent: CallbackAction<ActivateIntent>(
+      onInvoke: (_) => widget.onTap?.call(),
+    ),
+    ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+      onInvoke: (_) => widget.onTap?.call(),
+    ),
+  };
+
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onTap != null;
@@ -126,14 +146,18 @@ class _PressableState extends State<Pressable>
     child = _PressScope(pressed: pressed, child: child);
     child = reduced
         ? (widget.scale < 1
-            ? AnimatedOpacity(
-                opacity: pressed ? 0.7 : 1,
-                duration: Motion.press,
-                curve: Motion.easeOut,
-                child: child,
-              )
-            : child)
+              ? AnimatedOpacity(
+                  opacity: pressed ? 0.7 : 1,
+                  duration: Motion.press,
+                  curve: Motion.easeOut,
+                  child: child,
+                )
+              : child)
         : ScaleTransition(scale: _scale, child: child);
+    child = CustomPaint(
+      foregroundPainter: _ring && enabled ? const _FocusRing() : null,
+      child: child,
+    );
 
     return Semantics(
       button: true,
@@ -142,21 +166,50 @@ class _PressableState extends State<Pressable>
       value: widget.semanticValue,
       selected: widget.selected,
       inMutuallyExclusiveGroup: widget.inMutuallyExclusiveGroup,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: enabled ? (_) => _set(true) : null,
-        onTapUp: enabled ? (_) => _set(false) : null,
-        // Null when off: any tap handler makes a recognizer, and a recognizer
-        // gives the screen reader a tap action on a button that is disabled.
-        onTapCancel: enabled ? () => _set(false) : null,
-        onTap: widget.onTap,
-        child: MouseRegion(
-          cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
-          child: child,
+      child: FocusableActionDetector(
+        enabled: enabled,
+        actions: _actions,
+        onShowFocusHighlight: (show) => setState(() => _ring = show),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: enabled ? (_) => _set(true) : null,
+          onTapUp: enabled ? (_) => _set(false) : null,
+          // Null when off: any tap handler makes a recognizer, and a recognizer
+          // gives the screen reader a tap action on a button that is disabled.
+          onTapCancel: enabled ? () => _set(false) : null,
+          onTap: widget.onTap,
+          child: MouseRegion(
+            cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
+            child: child,
+          ),
         ),
       ),
     );
   }
+}
+
+/// The keyboard focus ring: 2 points of gold, 2 points outside the target. It
+/// is painted, so it takes no room and nothing moves when it shows.
+class _FocusRing extends CustomPainter {
+  const _FocusRing();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRSuperellipse(
+      RSuperellipse.fromRectAndRadius(
+        (Offset.zero & size).inflate(3),
+        // As round as a control, and no rounder than the target is high.
+        Radius.circular(math.min(17, size.shortestSide / 2 + 3)),
+      ),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = Palette.gold,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_FocusRing oldDelegate) => false;
 }
 
 /// Tells [PressFill] whether the [Pressable] around it is held.
