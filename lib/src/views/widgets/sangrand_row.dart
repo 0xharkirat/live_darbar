@@ -53,7 +53,10 @@ class SangrandRow extends ConsumerWidget {
       padding: const EdgeInsets.only(top: 16),
       child: Pressable(
         scale: 0.99,
-        semanticLabel: '${l10n.sangrand_title}, $month: $line',
+        // On the day itself the reader hears that too, as the eye reads it.
+        semanticLabel: s.isToday
+            ? '$lead. ${l10n.sangrand_title}: $line'
+            : '${l10n.sangrand_title}, $month: $line',
         onTap: () => Navigator.of(context).pushNamed(AppRoutes.sangrand),
         child: ExcludeSemantics(
           child: Container(
@@ -78,7 +81,15 @@ class SangrandRow extends ConsumerWidget {
                         children: [
                           TextSpan(text: label, style: AppType.eyebrow),
                           const TextSpan(text: '  '),
-                          TextSpan(text: line),
+                          // Gurbani keeps its own face, at the row's size.
+                          TextSpan(
+                            text: line,
+                            style: AppType.gurbani.copyWith(
+                              fontSize: type.fontSize,
+                              height: type.height,
+                              color: type.color,
+                            ),
+                          ),
                         ],
                       ),
                       style: type,

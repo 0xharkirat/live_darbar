@@ -321,7 +321,16 @@ class _DemoFilmViewState extends ConsumerState<DemoFilmView>
     final step = playing ? widget.film.stepAt(_time.value) : null;
     if (step == _step) return;
     _step = step;
-    widget.onStep?.call(step);
+    // Reduce Motion, or a covered route, changes the step while the tree is
+    // building, and the sheet must not be told to rebuild in the middle of it.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onStep?.call(_step);
+      });
+    } else {
+      widget.onStep?.call(step);
+    }
   }
 
   @override

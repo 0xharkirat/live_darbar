@@ -326,6 +326,9 @@ class AppLocalizationsPa extends AppLocalizations {
   String get archive_none => 'ਇਸ ਦਿਨ ਦਾ ਹੁਕਮਨਾਮਾ ਨਹੀਂ ਮਿਲਿਆ।';
 
   @override
+  String get archive_none_web => 'ਵੈੱਬਸਾਈਟ ਉੱਤੇ ਸਿਰਫ਼ ਪਿਛਲੇ 30 ਦਿਨ ਰਹਿੰਦੇ ਹਨ। ਇਹ ਦਿਨ Live Darbar ਐਪ ਵਿੱਚ ਮਿਲੇਗਾ।';
+
+  @override
   String get archive_failed => 'ਇਹ ਹੁਕਮਨਾਮਾ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕਿਆ';
 
   @override
@@ -336,6 +339,9 @@ class AppLocalizationsPa extends AppLocalizations {
 
   @override
   String get sangrand_title => 'ਸੰਗਰਾਂਦ ਦਾ ਹੁਕਮਨਾਮਾ';
+
+  @override
+  String get sangrand_unavailable => 'ਸੰਗਰਾਂਦ ਦਾ ਹੁਕਮਨਾਮਾ ਨਹੀਂ ਖੁੱਲ੍ਹ ਸਕਿਆ';
 
   @override
   String get barah_maha => 'ਬਾਰਹ ਮਾਹਾ';
@@ -658,6 +664,9 @@ class AppLocalizationsPa extends AppLocalizations {
 
   @override
   String get youtube_live_semantics => 'ਸ੍ਰੀ ਹਰਿਮੰਦਰ ਸਾਹਿਬ ਦੀ ਲਾਈਵ ਵੀਡੀਓ YouTube ਉੱਤੇ ਦੇਖੋ। YouTube ਐਪ ਖੁੱਲ੍ਹੇਗੀ।';
+
+  @override
+  String get youtube_live_semantics_web => 'ਸ੍ਰੀ ਹਰਿਮੰਦਰ ਸਾਹਿਬ ਦੀ ਲਾਈਵ ਵੀਡੀਓ YouTube ਉੱਤੇ ਦੇਖੋ। YouTube ਤੁਹਾਡੇ ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ ਖੁੱਲ੍ਹੇਗਾ।';
 
   @override
   String amritsar_time_now(String time) {

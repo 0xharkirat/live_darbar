@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/cupertino.dart';
@@ -11,6 +12,7 @@ import 'package:live_darbar/src/models/sikh_date.dart';
 import 'package:live_darbar/src/services/hukamnama_service.dart';
 import 'package:live_darbar/src/views/app_router.dart';
 import 'package:live_darbar/src/views/browser_title.dart';
+import 'package:live_darbar/src/views/screens/home_screen.dart';
 import 'package:live_darbar/src/views/screens/hukamnama_screen.dart';
 
 import '../support/app_harness.dart';
@@ -76,11 +78,12 @@ void main() {
     String locale = 'en',
     Future<Hukamnama> Function(DateTime day)? earlierDay,
     bool tall = false,
+    DateTime? at,
   }) async {
     await pumpApp(
       tester,
       initialRoute: route,
-      clock: now,
+      clock: at ?? now,
       web: web,
       locale: locale,
       // A tall page builds the whole list, down to the PDF link at its end.
@@ -351,7 +354,9 @@ void main() {
       tester,
     ) async {
       final shared = recordShares(tester);
-      await openReader(tester, AppRoutes.hukamnama);
+      // The fixture is the text of 2 November, so that is today here.
+      await openReader(tester, AppRoutes.hukamnama,
+          at: DateTime.utc(2026, 11, 2, 4, 30));
 
       await tester.tap(find.text(en.share));
       await tester.pumpAndSettle();
@@ -360,6 +365,20 @@ void main() {
         shared.single,
         endsWith('${en.share_hukamnama_footer} $kHukamnamaWebUrl'),
       );
+    });
+
+    testWidgets('Share of a text from an earlier day links that day', (
+      tester,
+    ) async {
+      final shared = recordShares(tester);
+      // 7 November, and SGPC's text on screen is still the 2nd's.
+      await openReader(tester, AppRoutes.hukamnama);
+
+      await tester.tap(find.text(en.share));
+      await tester.pumpAndSettle();
+
+      expect(shared.single, endsWith('$kHukamnamaWebUrl/2026-11-02'));
+      expect(shared.single, contains(en.share_hukamnama_footer_day));
     });
   });
 
@@ -443,6 +462,28 @@ void main() {
       expect(find.text(en.archive_body_web('30')), findsOneWidget);
     });
 
+    // The floor of the archive is below the day on screen, and the wheel
+    // cannot start below its first day.
+    for (final (where, web, route, floor) in [
+      ('a phone', false, '/hukamnama/2011-06-15', DateTime(2012)),
+      ('the web', true, '/hukamnama/2026-09-01', DateTime(2026, 10, 8)),
+    ]) {
+      testWidgets(
+          'from a day older than the archive on $where, starts on its first '
+          'day', (tester) async {
+        await openReader(tester, route, web: web);
+        await openSheet(tester);
+
+        expect(tester.takeException(), isNull);
+        expect(
+          tester
+              .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
+              .initialDateTime,
+          floor,
+        );
+      });
+    }
+
     testWidgets('Open reads the day on the wheel', (tester) async {
       await openReader(tester, AppRoutes.hukamnama);
       await openSheet(tester);
@@ -519,10 +560,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(topRoute(tester), '/hukamnama/2026-11-02');
 
-      // Back goes to today's reader, not to the day before it.
+      // A link opened the first day, so back goes home, not to that day.
       navigator(tester).pop();
       await tester.pumpAndSettle();
-      expect(topRoute(tester), AppRoutes.hukamnama);
+      expect(find.byType(HukamnamaScreen), findsNothing);
+      expect(find.byType(HomeScreen), findsOneWidget);
     });
 
     testWidgets('from an earlier day, today goes back to today\'s reader', (
@@ -555,6 +597,49 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(HukamnamaScreen), findsNothing,
           reason: 'one pop leaves the reader: no second reader was pushed');
+    });
+
+    testWidgets('from an earlier day, the same day only closes the sheet', (
+      tester,
+    ) async {
+      await openReader(tester, '/hukamnama/2026-11-03');
+      final before =
+          ModalRoute.of(tester.element(find.byType(HukamnamaScreen)));
+      await openSheet(tester);
+
+      await tester.tap(find.text(en.archive_open));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CupertinoDatePicker), findsNothing);
+      expect(
+        ModalRoute.of(tester.element(find.byType(HukamnamaScreen))),
+        same(before),
+        reason: 'no new reader took its place',
+      );
+    });
+
+    testWidgets('today, with no reader of today underneath, opens one', (
+      tester,
+    ) async {
+      // Home, then an earlier day straight over it.
+      await openReader(tester, AppRoutes.home);
+      unawaited(
+        Navigator.of(tester.element(find.byType(HomeScreen)))
+            .pushNamed('/hukamnama/2026-11-03'),
+      );
+      await tester.pumpAndSettle();
+      await openSheet(tester);
+
+      pick(tester, DateTime(2026, 11, 7));
+      await tester.tap(find.text(en.archive_open));
+      await tester.pumpAndSettle();
+
+      expect(topRoute(tester), AppRoutes.hukamnama);
+      expect(find.text(en.listen), findsOneWidget);
+      navigator(tester).pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(HukamnamaScreen), findsNothing,
+          reason: 'the earlier day is gone, and Home is underneath');
     });
 
     testWidgets('in Punjabi, the sheet speaks Punjabi', (tester) async {

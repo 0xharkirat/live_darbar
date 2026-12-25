@@ -17,10 +17,12 @@ import 'package:live_darbar/src/controllers/reader_scale_controller.dart';
 import 'package:live_darbar/src/controllers/sikh_date_controller.dart';
 import 'package:live_darbar/src/core/app_type.dart';
 import 'package:live_darbar/src/core/clock.dart';
+import 'package:live_darbar/src/core/hukamnama_archive.dart';
 import 'package:live_darbar/src/core/meaning_paragraphs.dart';
 import 'package:live_darbar/src/core/motion.dart';
 import 'package:live_darbar/src/core/open_link.dart';
 import 'package:live_darbar/src/core/palette.dart';
+import 'package:live_darbar/src/core/platform.dart';
 import 'package:live_darbar/src/core/reader_numbers.dart';
 import 'package:live_darbar/src/core/share.dart';
 import 'package:live_darbar/src/core/share_text.dart';
@@ -145,7 +147,7 @@ class _HukamnamaScreenState extends ConsumerState<HukamnamaScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const ReminderBell(),
-                _ReadingButton(meanings: state.value?.shabad != null),
+                _ReadingButton(earlier: earlier),
               ],
             ),
           ),
@@ -173,9 +175,7 @@ class _HukamnamaScreenState extends ConsumerState<HukamnamaScreen> {
     // An earlier day is that day's own text, not today's that has not come.
     final stale =
         earlier == null && !h.isFor(sgpcDayOf(ref.read(clockProvider)()));
-    final sangrand = earlier == null
-        ? ref.watch(sangrandProvider).value
-        : ref.watch(sangrandForDayProvider(earlier)).value;
+    final pauri = _pauriFor(ref, h, earlier);
 
     // The mirror's lines carry a meaning under each line and the pauses, so
     // they are read first, and they replace SGPC's meaning of the whole
@@ -183,10 +183,14 @@ class _HukamnamaScreenState extends ConsumerState<HukamnamaScreen> {
     // meaning below is the only meaning.
     final shabad = h.shabad;
     final lines = shabad?.lines ?? h.lines;
-    // The credit names the meanings on screen, or both when none shows.
+    // The credit is of the lines that carry meanings and pauses: the shabad's,
+    // or with SGPC's text only, the pauri's under it. It names the meanings on
+    // screen, or both when none shows.
+    final credits = shabad?.credits ?? pauri?.credits;
+    final source = shabad?.source ?? 'Shabad OS';
     final meaningBy = [
-      if (meanings.punjabi || !meanings.english) shabad?.credits['punjabi'],
-      if (meanings.english || !meanings.punjabi) shabad?.credits['english'],
+      if (meanings.punjabi || !meanings.english) credits?['punjabi'],
+      if (meanings.english || !meanings.punjabi) credits?['english'],
     ].nonNulls.join('; ');
 
     // One short line: the ang, the Sikh date of the Hukamnama's own day, and
@@ -283,12 +287,6 @@ class _HukamnamaScreenState extends ConsumerState<HukamnamaScreen> {
           ),
         ),
       ),
-      // On Sangrand day the sangat hears the month's pauri of Barah Maha
-      // after the Hukamnama, so the reader shows it next. Only over the
-      // Hukamnama of that day: before SGPC posts, the text on screen is
-      // yesterday's. An earlier day that was a Sangrand has its month's pauri.
-      if (sangrand != null && sangrand.isSangrandDay && !stale)
-        ..._sangrandSlivers(context, ref, sangrand, withTitle: true),
       if (shabad == null &&
           (h.punjabiMeaning != null || h.englishMeaning != null))
         SliverPadding(
@@ -299,6 +297,11 @@ class _HukamnamaScreenState extends ConsumerState<HukamnamaScreen> {
             ),
           ),
         ),
+      // On Sangrand day the sangat hears the month's pauri of Barah Maha
+      // after the Hukamnama, so the reader shows it next, after the whole of
+      // the Hukamnama and its meaning (see [_pauriFor]).
+      if (pauri != null)
+        ..._sangrandSlivers(context, ref, pauri, withTitle: true),
       SliverSafeArea(
         top: false,
         sliver: SliverPadding(
@@ -306,14 +309,12 @@ class _HukamnamaScreenState extends ConsumerState<HukamnamaScreen> {
           sliver: SliverToBoxAdapter(
             child: _Column(
               children: [
-                if (shabad != null && meaningBy.isNotEmpty)
+                if (credits != null && meaningBy.isNotEmpty)
                   Text(
                     l10n.hukamnama_lines_credit(
                       meaningBy,
-                      shabad.credits['vishraam'] ??
-                          shabad.source ??
-                          'Shabad OS',
-                      shabad.source ?? 'Shabad OS',
+                      credits['vishraam'] ?? source,
+                      source,
                     ),
                     textAlign: TextAlign.center,
                     style: AppType.footnote,
@@ -343,6 +344,19 @@ class _HukamnamaScreenState extends ConsumerState<HukamnamaScreen> {
       ),
     ];
   }
+}
+
+/// The month's pauri that the reader shows under [h], or null. Only over the
+/// Hukamnama of a Sangrand day: before SGPC posts, the text on screen is
+/// yesterday's. An [earlier] day that was a Sangrand has its month's pauri.
+Sangrand? _pauriFor(WidgetRef ref, Hukamnama h, DateTime? earlier) {
+  if (earlier == null && !h.isFor(sgpcDayOf(ref.read(clockProvider)()))) {
+    return null;
+  }
+  final sangrand = earlier == null
+      ? ref.watch(sangrandProvider).value
+      : ref.watch(sangrandForDayProvider(earlier)).value;
+  return sangrand != null && sangrand.isSangrandDay ? sangrand : null;
 }
 
 /// The Sangrand Hukamnama's slivers: "Barah Maha · Katak · Ang 135", the
@@ -425,7 +439,8 @@ class SangrandScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final sangrand = ref.watch(sangrandProvider).value;
+    final state = ref.watch(sangrandProvider);
+    final sangrand = state.value;
     return KeepScreenAwake(
       child: Scaffold(
         backgroundColor: Palette.background,
@@ -434,15 +449,50 @@ class SangrandScreen extends ConsumerWidget {
             AppNavBar(
               title: l10n.sangrand_title,
               contentWidth: _Column.maxWidth,
-              trailing: const _ReadingButton(meanings: true),
+              trailing: const _ReadingButton(pauriPage: true),
             ),
-            if (sangrand == null)
+            if (sangrand != null)
+              ..._content(context, ref, sangrand)
+            else if (state.isLoading)
               const SliverFillRemaining(
                 hasScrollBody: false,
                 child: Center(child: LoadingRing(size: 28)),
               )
             else
-              ..._content(context, ref, sangrand),
+              _unavailable(context, ref),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The Sikh date or Barah Maha could not be read, so there is no pauri to
+  /// name. It says so, and reads them again.
+  Widget _unavailable(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    return SliverFillRemaining(
+      hasScrollBody: false,
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(CupertinoIcons.book, size: 32, color: Palette.faint),
+            const SizedBox(height: 12),
+            Text(
+              l10n.sangrand_unavailable,
+              textAlign: TextAlign.center,
+              style: AppType.callout,
+            ),
+            const SizedBox(height: 8),
+            _FailureLink(
+              label: l10n.retry,
+              onTap: () => ref
+                ..invalidate(sangrandTableProvider)
+                ..invalidate(barahMahaProvider)
+                ..invalidate(sikhDateProvider)
+                ..invalidate(sangrandProvider),
+            ),
           ],
         ),
       ),
@@ -482,7 +532,6 @@ class SangrandScreen extends ConsumerWidget {
   }
 }
 
-/// Keeps reading width comfortable on a tablet or a Mac window.
 /// A reader page: its slivers, the floating player over their end, and a fade
 /// under both.
 ///
@@ -550,6 +599,7 @@ class _ReaderFrame extends ConsumerWidget {
   }
 }
 
+/// Keeps reading width comfortable on a tablet or a Mac window.
 class _Column extends StatelessWidget {
   const _Column({this.child, this.children});
 
@@ -927,26 +977,30 @@ class _PdfLink extends StatelessWidget {
 
 /// The Aa button: the reading options, text size, meanings and pauses.
 class _ReadingButton extends StatelessWidget {
-  const _ReadingButton({required this.meanings});
+  const _ReadingButton({this.earlier, this.pauriPage = false});
 
-  /// Whether the text on screen has meanings under its lines to choose.
-  final bool meanings;
+  /// See [_ReadingSheet].
+  final DateTime? earlier;
+  final bool pauriPage;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    void open() => showAppSheet<void>(
+          context,
+          (_) => _ReadingSheet(earlier: earlier, pauriPage: pauriPage),
+        );
     return Semantics(
       button: true,
       label: l10n.reader_options,
       excludeSemantics: true,
+      // The button's own tap is excluded with its text, so it is given here.
+      onTap: open,
       child: CupertinoButton(
         key: const ValueKey('reader-options'),
         padding: EdgeInsets.zero,
         minimumSize: const Size(44, 44),
-        onPressed: () => showAppSheet<void>(
-          context,
-          (_) => _ReadingSheet(meanings: meanings),
-        ),
+        onPressed: open,
         child: Text(
           'Aa',
           style: AppType.headline.copyWith(color: Palette.gold, fontSize: 19),
@@ -962,11 +1016,13 @@ class _ReadingButton extends StatelessWidget {
 /// The reader stays in view above the sheet, so each change shows at once on
 /// the text it changes.
 class _ReadingSheet extends ConsumerWidget {
-  const _ReadingSheet({required this.meanings});
+  const _ReadingSheet({this.earlier, this.pauriPage = false});
 
-  /// Whether to offer the meaning and pause switches. A day with SGPC's text
-  /// only has no meanings under its lines and no pause marks.
-  final bool meanings;
+  /// The earlier day of the reader under the sheet, or null for today's.
+  final DateTime? earlier;
+
+  /// Whether the sheet is over the Sangrand page, not the reader.
+  final bool pauriPage;
 
   static const _radius = 20.0;
 
@@ -976,6 +1032,19 @@ class _ReadingSheet extends ConsumerWidget {
     final chosen = ref.watch(readerMeaningsProvider);
     final controller = ref.read(readerMeaningsProvider.notifier);
     final pauses = ref.watch(readerPausesProvider);
+    // Whether to offer the meaning and pause switches. A day with SGPC's text
+    // only has no meanings under its lines and no pause marks, unless the
+    // Sangrand pauri is under it. Lines can arrive while the sheet is open.
+    var meanings = pauriPage;
+    if (!meanings) {
+      final day = earlier;
+      final h = (day == null
+              ? ref.watch(hukamnamaProvider)
+              : ref.watch(hukamnamaForDayProvider(day)))
+          .value;
+      meanings = h != null &&
+          (h.shabad != null || _pauriFor(ref, h, earlier) != null);
+    }
 
     Widget label(String text) => Padding(
           padding: const EdgeInsets.only(left: 4, bottom: 8),
@@ -1074,9 +1143,13 @@ class _ReadingSheet extends ConsumerWidget {
 /// Shares [h] from the button at [context].
 ///
 /// The date is the Hukamnama's own day, which is not always today (see
-/// [Hukamnama.date]), so the title never says "today". For an [earlier] day the
-/// link names that day, so it opens the shabad that was shared. That day has no
-/// recording, so the text does not say listen.
+/// [Hukamnama.date]), so the title never says "today". For an [earlier] day, or
+/// yesterday's text before today's is posted, the link names that day, so it
+/// opens the shabad that was shared. That day has no recording, so the text
+/// does not say listen.
+///
+/// The first line is the one the reader shows, past a short section label such
+/// as `ਸਲੋਕੁ ॥`.
 Future<void> _shareHukamnama(
   BuildContext context,
   WidgetRef ref,
@@ -1092,16 +1165,23 @@ Future<void> _shareHukamnama(
     if (h.ang != null)
       l10n.hukamnama_ang(readerNumber(h.ang!, punjabi: punjabi)),
   ].join(' · ');
+  final today =
+      earlier == null && h.isFor(sgpcDayOf(ref.read(clockProvider)()));
+  final lines = h.shabad?.lines ?? h.lines;
+  final first = lines.firstWhere(
+    (line) => line.gurmukhi.length > 20,
+    orElse: () => lines.first,
+  );
   return shareText(
     context,
     hukamnamaShareText(
       title: title,
-      firstLine: h.lines.first.gurmukhi,
-      more: h.lines.length > 1,
-      footer: earlier == null
+      firstLine: first.gurmukhi,
+      more: lines.length > 1,
+      footer: today
           ? l10n.share_hukamnama_footer
           : l10n.share_hukamnama_footer_day,
-      url: earlier == null ? kHukamnamaWebUrl : hukamnamaWebUrlOn(h.date),
+      url: today ? kHukamnamaWebUrl : hukamnamaWebUrlOn(h.date),
     ),
     subject: l10n.mukhwak,
     copied: l10n.link_copied,
@@ -1121,19 +1201,22 @@ class _TextSizeControl extends ConsumerWidget {
     final at = ReaderScaleController.steps.indexOf(current);
 
     Widget button(String label, String semantic, bool enabled, VoidCallback f) {
+      final press = enabled
+          ? () {
+              HapticFeedback.selectionClick();
+              f();
+            }
+          : null;
       return Semantics(
         button: true,
+        enabled: enabled,
         label: semantic,
         excludeSemantics: true,
+        onTap: press,
         child: CupertinoButton(
           padding: EdgeInsets.zero,
           minimumSize: const Size(56, 52),
-          onPressed: enabled
-              ? () {
-                  HapticFeedback.selectionClick();
-                  f();
-                }
-              : null,
+          onPressed: press,
           child: AnimatedOpacity(
             duration: Motion.quick,
             opacity: enabled ? 1 : 0.35,
@@ -1273,6 +1356,16 @@ class _Failure extends ConsumerWidget {
   /// PDF is of today, so neither offers it.
   Widget _earlierDayFailure(BuildContext context, WidgetRef ref, DateTime day) {
     final none = error is HukamnamaNotPublishedException;
+    // The website keeps fewer days than SGPC, so for an older day "there is
+    // none" would be false: a phone shares links to days the apps still have.
+    final dropped = ref.watch(isWebProvider) &&
+        !day.isBefore(kHukamnamaArchiveStart) &&
+        day.isBefore(
+          hukamnamaArchiveFloor(
+            sgpcDayOf(ref.read(clockProvider)()),
+            web: true,
+          ),
+        );
     return SliverFillRemaining(
       hasScrollBody: false,
       child: Padding(
@@ -1283,7 +1376,11 @@ class _Failure extends ConsumerWidget {
             const Icon(CupertinoIcons.book, size: 32, color: Palette.faint),
             const SizedBox(height: 12),
             Text(
-              none ? l10n.archive_none : l10n.archive_failed,
+              !none
+                  ? l10n.archive_failed
+                  : dropped
+                      ? l10n.archive_none_web
+                      : l10n.archive_none,
               textAlign: TextAlign.center,
               style: AppType.callout,
             ),

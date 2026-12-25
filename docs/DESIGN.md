@@ -512,7 +512,7 @@ Hark, 7 November 2026: "archive of earlier hukamnama as well", "if someone needs
 | Where | Floor | Why |
 | --- | --- | --- |
 | Android and iPhone | 1 January 2012 | SGPC's archive has gaps in every year before 2012. A sample of 1 day in 6 found none from 2012 to 7 November 2026. A day with no text shows a calm note. |
-| Web | 30 days | The web reads a copy of SGPC's answer, and the copy keeps 31 days (`kKeepDays` in `tool/hukamnama_mirror.dart`). |
+| Web | 30 days | The web reads a copy of SGPC's answer, and the copy keeps 31 days (`kKeepDays` in `tool/hukamnama_mirror.dart`). A link to an older day says that the website does not keep it and that the app has it. |
 
 `hukamnamaArchiveFloor` (`core/hukamnama_archive.dart`) holds both.
 
@@ -522,7 +522,7 @@ Hark, 7 November 2026: "archive of earlier hukamnama as well", "if someone needs
 - `hukamnamaForDayProvider` reads the day. It keeps a text that was read for the session, stores nothing on disk, and keeps no failure.
 - The date line names the day, with the year when it is not this year.
 - There is no Listen: the player has today's recording and Katha, and no other day's. There is no SGPC PDF link: SGPC's page builds today's PDF.
-- Share sends a link to that day, so it opens the shabad that was shared.
+- Share sends a link to that day, so it opens the shabad that was shared. Today's reader does the same while it still shows yesterday's text.
 - On a day that was a Sangrand the reader shows that month's pauri, as today's does. The Sikh date comes from the table of month starts, which reaches back to March 2025. Before it there is no Sikh date and no pauri.
 
 ## Motion
@@ -546,17 +546,17 @@ Hark, 7 November 2026: "archive of earlier hukamnama as well", "if someone needs
 
 ## The web
 
-The web app is served from `/app/`, under darbar.live, by a static host with no rewrite rule.
+The web app is served from `/app/`, under darbar.live, by Firebase Hosting.
 
-- A page's address goes after the `#`: `/app/#/hukamnama`. A path such as `/app/hukamnama` would answer 404 on reload, and `/app/` must keep loading home.
-- A link to a page opens home with the page over it, so back has somewhere to go. An unknown address opens home.
+- A page's address is its path: `/app/hukamnama`. The host answers every `/app/` path with the app (`firebase.json`), and `web/index.html` moves an old `/app/#/hukamnama` link into the path.
+- A link to a page opens home with the page over it, so back has somewhere to go. An unknown address opens home. A query or a trailing slash does not change the page (`AppRoutes.canonical`).
 - The browser's back button calls the navigator's own pop (single-entry history), so it closes the top route: a page, or a sheet.
 - A page fades in. A phone's slide from the right reads as a native app pretending, and it pairs with a swipe back that a mouse does not have.
 - Every pushed page shows a back control. The window can be far wider than the column, so the control sits at the column's edge, not the window's.
 - The browser tab names the page on top: `Hukamnama · Live Darbar`, `About this app · Live Darbar`, and `Live Darbar` for Home, in the listener's language (`BrowserTitle`, `views/browser_title.dart`).
   It follows the navigator (`PageNames`), not a `Title` on each page: a page under another is not rebuilt when the top page closes, so the tab would keep the closed page's name. A sheet does not rename the tab. A phone app sets no title.
 - Every vertical list has a scrollbar on the web, on any browser, and a phone app has none (`AppScrollBehavior`, `views/app_scroll_behavior.dart`). Flutter's own behavior draws one only when the browser reports a desktop system.
-- A link to the app shows a card: Open Graph and `twitter:` meta in `web/index.html`, with the landing page's painting (`https://darbar.live/img/og.jpg`, 1200 x 630). A crawler ignores what follows the `#`, so every page shares 1 card. `site/` is not touched: the image is the landing page's own.
+- A link to the app shows a card: Open Graph and `twitter:` meta in `web/index.html`, with the landing page's painting (`https://darbar.live/img/og.jpg`, 1200 x 630). A crawler reads that 1 file for every path, so every page shares 1 card. `site/` is not touched: the image is the landing page's own.
 - `test/widgets/web_app_test.dart` holds the title, the scrollbars and the card. `test/widgets/navigation_test.dart` and `test/widgets/back_control_test.dart` hold these rules. `isWebProvider` lets a test stand in for the browser.
 
 ## Screenshots

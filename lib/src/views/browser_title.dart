@@ -13,7 +13,8 @@ import 'package:live_darbar/src/views/app_router.dart';
 /// sheet or a dialog is not a page, and does not change the answer: the title
 /// of the tab stays the page under it.
 class PageNames extends NavigatorObserver {
-  /// The name of the page on top: `/`, `/hukamnama`, `/about`, `/history`.
+  /// The name of the page on top: `/`, `/hukamnama`, `/about`, `/history`,
+  /// `/sangrand`.
   final ValueNotifier<String?> top = ValueNotifier<String?>(null);
 
   void _show(Route<dynamic>? route) {
@@ -57,6 +58,7 @@ String browserTitleFor(String? route, AppLocalizations l10n) {
     _ when AppRoutes.isHukamnama(route) => '${l10n.mukhwak} · $app',
     AppRoutes.about => '${l10n.about_this_app} · $app',
     AppRoutes.history => '${l10n.history_screen_title} · $app',
+    AppRoutes.sangrand => '${l10n.sangrand_title} · $app',
     _ => app,
   };
 }

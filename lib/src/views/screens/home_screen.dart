@@ -732,6 +732,7 @@ class _ReadCard extends ConsumerWidget {
       ].join('  ·  ');
       return Pressable(
         semanticLabel: l10n.read_hukamnama,
+        focusRadius: 23,
         onTap: open,
         child: Container(
           padding: const EdgeInsets.fromLTRB(18, 16, 14, 18),
@@ -780,6 +781,7 @@ class _ReadCard extends ConsumerWidget {
 
     return Pressable(
       semanticLabel: l10n.read_hukamnama,
+      focusRadius: 23,
       onTap: open,
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),

@@ -282,10 +282,12 @@
     "archive_open": "ਖੋਲ੍ਹੋ",
     "archive_yesterday": "ਬੀਤਿਆ ਕੱਲ੍ਹ",
     "archive_none": "ਇਸ ਦਿਨ ਦਾ ਹੁਕਮਨਾਮਾ ਨਹੀਂ ਮਿਲਿਆ।",
+    "archive_none_web": "ਵੈੱਬਸਾਈਟ ਉੱਤੇ ਸਿਰਫ਼ ਪਿਛਲੇ 30 ਦਿਨ ਰਹਿੰਦੇ ਹਨ। ਇਹ ਦਿਨ Live Darbar ਐਪ ਵਿੱਚ ਮਿਲੇਗਾ।",
     "archive_failed": "ਇਹ ਹੁਕਮਨਾਮਾ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕਿਆ",
     "archive_other_day": "ਹੋਰ ਦਿਨ ਚੁਣੋ",
     "meaning": "ਅਰਥ",
     "sangrand_title": "ਸੰਗਰਾਂਦ ਦਾ ਹੁਕਮਨਾਮਾ",
+    "sangrand_unavailable": "ਸੰਗਰਾਂਦ ਦਾ ਹੁਕਮਨਾਮਾ ਨਹੀਂ ਖੁੱਲ੍ਹ ਸਕਿਆ",
     "barah_maha": "ਬਾਰਹ ਮਾਹਾ",
     "sangrand_row": "ਸੰਗਰਾਂਦ · {month}",
     "sangrand_row_today": "ਅੱਜ ਸੰਗਰਾਂਦ ਹੈ · {month}",
@@ -651,6 +653,7 @@
     "@youtube_live_semantics": {
         "description": "ਸਕ੍ਰੀਨ ਰੀਡਰ YouTube ਉੱਤੇ ਲਾਈਵ ਵੀਡੀਓ ਵਾਲੀ ਸਤਰ ਬਾਰੇ ਕੀ ਬੋਲਦਾ ਹੈ। ਇਹ ਵੀ ਦੱਸਦਾ ਹੈ ਕਿ ਸਤਰ ਇਸ ਐਪ ਤੋਂ ਬਾਹਰ ਲੈ ਜਾਂਦੀ ਹੈ"
     },
+    "youtube_live_semantics_web": "ਸ੍ਰੀ ਹਰਿਮੰਦਰ ਸਾਹਿਬ ਦੀ ਲਾਈਵ ਵੀਡੀਓ YouTube ਉੱਤੇ ਦੇਖੋ। YouTube ਤੁਹਾਡੇ ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ ਖੁੱਲ੍ਹੇਗਾ।",
     "amritsar_time_now": "ਅੰਮ੍ਰਿਤਸਰ ਵਿੱਚ {time}",
     "@amritsar_time_now": {
         "description": "ਮੁੱਖ ਸਕ੍ਰੀਨ ਦੇ ਲਾਈਵ ਕੀਰਤਨ ਕਾਰਡ ਉੱਤੇ, ਲਾਈਵ ਨਿਸ਼ਾਨ ਵਾਲੀ ਸਤਰ ਵਿੱਚ, ਸ੍ਰੀ ਹਰਿਮੰਦਰ ਸਾਹਿਬ ਦਾ ਹੁਣ ਦਾ ਸਮਾਂ",

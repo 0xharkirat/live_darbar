@@ -218,18 +218,9 @@ class _MyAppState extends ConsumerState<MyApp> {
     // Set the quick action items now, and again when the language changes.
     // The saved language arrives a moment after launch, and this covers that
     // too.
-    _setQuickActions(ref.read(localeController));
-    ref.listenManual<String>(localeController, (previous, next) {
-      if (previous != next) _setQuickActions(next);
-    });
+    keepQuickActions(ref, _setQuickActions);
 
-    // Keep the home screen widget's text in step with the date and the
-    // Hukamnama.
-    if (HomeWidgetPublisher.isSupported) ref.read(widgetSyncProvider);
-
-    // Counts long listens, and after enough of them asks once for a rating,
-    // when the listener pauses. Never here at launch. See review_rules.dart.
-    ref.read(reviewPromptProvider);
+    keepAppListeners(ref, widget: HomeWidgetPublisher.isSupported);
 
     // The iPhone widget opens the app with a link. See widget_links.dart.
     // A running app hears it on the stream. A cold start asks once, after
@@ -374,10 +365,34 @@ class _MyAppState extends ConsumerState<MyApp> {
       scrollBehavior: const AppScrollBehavior(),
       // Pages are pushed by name, so the web shows them in the address bar.
       // See AppRoutes.
-      home: const HomeScreen(),
-      onGenerateRoute: AppRoutes.generator(),
+      onGenerateRoute: AppRoutes.generator(home: const HomeScreen()),
+      onGenerateInitialRoutes:
+          AppRoutes.initialRoutes(home: const HomeScreen()),
     );
   }
+}
+
+/// Keeps alive the providers that work on their own for as long as the app
+/// does. A read is not enough: with no listener, a provider is paused while the
+/// only screen that watches what it listens to is covered.
+@visibleForTesting
+void keepAppListeners(WidgetRef ref, {required bool widget}) {
+  // Keeps the home screen widget's text in step with the date and the
+  // Hukamnama.
+  if (widget) ref.listenManual(widgetSyncProvider, (_, __) {});
+
+  // Counts long listens, and after enough of them asks once for a rating,
+  // when the listener pauses. Never here at launch. See review_rules.dart.
+  ref.listenManual(reviewPromptProvider, (_, __) {});
+}
+
+/// Calls [write] with the language now, and again each time it changes.
+@visibleForTesting
+void keepQuickActions(WidgetRef ref, void Function(String locale) write) {
+  write(ref.read(localeController));
+  ref.listenManual<String>(localeController, (previous, next) {
+    if (previous != next) write(next);
+  });
 }
 
 void shortcutPlay(String? channelKey, WidgetRef ref) {

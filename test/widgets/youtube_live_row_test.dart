@@ -523,15 +523,18 @@ void main() {
     });
 
     group('when the file cannot be read', () {
-      final failures = <String, _Published Function()>{
-        'it is not there (404)': _Published.new,
-        'the server fails (500)': () => _Published('{}')..status = 500,
-        'the phone is offline': () =>
+      // [now] stamps a file that is otherwise good, so staleness is never
+      // what turns it down.
+      final failures = <String, _Published Function(DateTime now)>{
+        'it is not there (404)': (_) => _Published(),
+        'the server fails (500)': (now) =>
+            _Published(_file(now, [_entry('kirtan', _kirtanId)]))..status = 500,
+        'the phone is offline': (_) =>
             _Published()..error = http.ClientException('Failed host lookup'),
-        'it is not JSON': () => _Published('Service unavailable'),
-        'it is JSON of another shape': () => _Published('[1, 2, 3]'),
-        'a stream has no link': () => _Published(
-              _file(inside, [
+        'it is not JSON': (_) => _Published('Service unavailable'),
+        'it is JSON of another shape': (_) => _Published('[1, 2, 3]'),
+        'a stream has no link': (now) => _Published(
+              _file(now, [
                 {'kind': 'kirtan', 'videoId': _kirtanId},
               ]),
             ),
@@ -542,7 +545,7 @@ void main() {
         ) async {
           final launcher = _FakeLauncher();
           UrlLauncherPlatform.instance = launcher;
-          await pumpRow(tester, clock: () => inside, published: make());
+          await pumpRow(tester, clock: () => inside, published: make(inside));
           await settle(tester);
 
           expect(find.text(label), findsOneWidget);
@@ -553,7 +556,7 @@ void main() {
         });
 
         testWidgets('$name: outside a window there is no row', (tester) async {
-          await pumpRow(tester, clock: () => between, published: make());
+          await pumpRow(tester, clock: () => between, published: make(between));
           await settle(tester);
 
           expect(find.text(label), findsNothing);
@@ -588,11 +591,16 @@ void main() {
       final published = _Published(_file(inside, const []))
         ..gate = Completer<void>();
       await pumpRow(tester, clock: () => inside, published: published);
+      final container = ProviderScope.containerOf(tester.element(row));
+      expect(container.read(youtubeLiveCheckProvider).isLoading, isTrue);
 
       // The service gives up after its time limit. The row never left.
-      await tester.pump(const Duration(seconds: 10));
+      await tester.pump(published.service.timeout);
       await settle(tester);
 
+      final answer = container.read(youtubeLiveCheckProvider);
+      expect(answer.isLoading, isFalse, reason: 'the ask ended');
+      expect(answer.value, isNull);
       expect(find.text(label), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -632,20 +640,31 @@ void main() {
       expect(find.text(label), findsNothing);
     });
 
-    testWidgets('a failed ask sends the row back to the timetable', (
+    testWidgets('a failed ask keeps the last answer until it is stale', (
       tester,
     ) async {
+      var now = inside;
       final published = _Published(_file(inside, const []));
-      await pumpRow(tester, clock: () => inside, published: published);
+      await pumpRow(tester, clock: () => now, published: published);
       await settle(tester);
       expect(find.text(label), findsNothing);
 
       published.error = http.ClientException('Failed host lookup');
+      now = inside.add(const Duration(minutes: 5));
       await tester.pump(const Duration(minutes: 5));
       await tester.pump();
       await settle(tester);
 
+      // The answer is 6 minutes old, so it still rules.
       expect(published.calls, 2);
+      expect(find.text(label), findsNothing);
+
+      // Past 20 minutes it is stale, and the timetable rules again.
+      now = inside.add(const Duration(minutes: 20));
+      await tester.pump(const Duration(minutes: 15));
+      await tester.pump();
+      await settle(tester);
+
       expect(find.text(label), findsOneWidget);
     });
 

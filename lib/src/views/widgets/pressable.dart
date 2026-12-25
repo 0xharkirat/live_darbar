@@ -38,6 +38,8 @@ class Pressable extends StatefulWidget {
     this.inMutuallyExclusiveGroup = false,
     this.scale = Motion.pressScale,
     this.focusRadius = 17,
+    this.focusInside = false,
+    this.liveRegion = false,
   });
 
   final Widget child;
@@ -62,6 +64,14 @@ class Pressable extends StatefulWidget {
   /// The corner radius of the keyboard focus ring: the target's own radius
   /// plus the 3 points it stands off. The default fits a control of 14.
   final double focusRadius;
+
+  /// Draws the ring inside the target, for a row that its group clips. A row
+  /// with [scale] 1 has it inside already.
+  final bool focusInside;
+
+  /// Set while [semanticLabel] reports the result of the tap, so the screen
+  /// reader says it when it changes.
+  final bool liveRegion;
 
   @override
   State<Pressable> createState() => _PressableState();
@@ -181,7 +191,7 @@ class _PressableState extends State<Pressable>
       foregroundPainter: _ring && enabled
           // A row in a group is clipped by the group, so its ring goes inside.
           ? _FocusRing(
-              inside: widget.scale == 1,
+              inside: widget.focusInside || widget.scale == 1,
               radius: widget.focusRadius,
             )
           : null,
@@ -195,6 +205,7 @@ class _PressableState extends State<Pressable>
       value: widget.semanticValue,
       selected: widget.selected,
       inMutuallyExclusiveGroup: widget.inMutuallyExclusiveGroup,
+      liveRegion: widget.liveRegion,
       child: FocusableActionDetector(
         enabled: enabled,
         actions: _actions,

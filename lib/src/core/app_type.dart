@@ -142,6 +142,8 @@ abstract final class AppType {
     fontFamily: gurbaniFamily,
     fontSize: 22,
     height: 1.6,
+    // Set, not left out: a style with none inherits the theme's.
+    letterSpacing: 0,
     fontWeight: FontWeight.w400,
     color: Palette.foreground,
   );

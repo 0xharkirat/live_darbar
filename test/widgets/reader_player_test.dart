@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:live_darbar/src/controllers/audio_controller.dart';
 import 'package:live_darbar/src/views/app_router.dart';
 import 'package:live_darbar/src/views/screens/home_screen.dart';
 import 'package:live_darbar/src/views/screens/hukamnama_screen.dart';
@@ -12,6 +13,17 @@ import '../support/app_harness.dart';
 
 /// The 3.1 design review: the reader's own player, the scrubber for a screen
 /// reader, and targets of 44 pt or more.
+
+/// The player behind the scrubber. It only notes where it was told to go.
+class _Seeks implements AudioController {
+  final seeks = <Duration>[];
+
+  @override
+  Future<void> seek(Duration duration) async => seeks.add(duration);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 Future<void> _settle(WidgetTester tester) async {
   await tester.pump();
@@ -97,7 +109,8 @@ void main() {
   testWidgets('a screen reader hears the place in a recording, and moves it '
       '15 seconds', (tester) async {
     final semantics = tester.ensureSemantics();
-    await pumpApp(tester, now: recordingPlaying);
+    final player = _Seeks();
+    await pumpApp(tester, now: recordingPlaying, audio: player);
     await _openPlayer(tester);
 
     expect(
@@ -111,6 +124,14 @@ void main() {
         hasDecreaseAction: true,
       ),
     );
+
+    final place = find.semantics.byLabel('Playback position');
+    tester.semantics.increase(place);
+    tester.semantics.decrease(place);
+    expect(player.seeks, const [
+      Duration(minutes: 3, seconds: 15),
+      Duration(minutes: 2, seconds: 45),
+    ]);
     semantics.dispose();
   });
 

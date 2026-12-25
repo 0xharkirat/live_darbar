@@ -76,17 +76,14 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
     delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
+    ...GlobalMaterialLocalizations.delegates,
   ];
 
   /// A list of this localizations delegate's supported locales.
@@ -689,6 +686,12 @@ abstract class AppLocalizations {
   /// **'There is no Hukamnama for this day.'**
   String get archive_none;
 
+  /// Shown in the reader on the web when a link names a day older than the website keeps. The phone apps still have it
+  ///
+  /// In en, this message translates to:
+  /// **'The website keeps only the last 30 days. The Live Darbar app has this day.'**
+  String get archive_none_web;
+
   /// Shown in the reader when an earlier day's text fails to load, for example with no network
   ///
   /// In en, this message translates to:
@@ -713,6 +716,12 @@ abstract class AppLocalizations {
   /// **'Sangrand Hukamnama'**
   String get sangrand_title;
 
+  /// Shown on the Sangrand page when the Sikh date or the bundled text cannot be read, with a retry button
+  ///
+  /// In en, this message translates to:
+  /// **'The Sangrand Hukamnama could not be loaded'**
+  String get sangrand_unavailable;
+
   /// The name of the bani Barah Maha, on the Sangrand page: Barah Maha · Katak · Ang 135
   ///
   /// In en, this message translates to:
@@ -731,7 +740,7 @@ abstract class AppLocalizations {
   /// **'Today is Sangrand · {month}'**
   String sangrand_row_today(String month);
 
-  /// The Aa button in the Hukamnama reader, and the title of the sheet it opens: text size and meanings
+  /// The Aa button in the Hukamnama reader, and the title of the sheet it opens: text size, meanings and pause colours
   ///
   /// In en, this message translates to:
   /// **'Reading options'**
@@ -1228,6 +1237,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Watch live video from Sri Harmandir Sahib on YouTube. Opens the YouTube app.'**
   String get youtube_live_semantics;
+
+  /// The web version of youtube_live_semantics: a browser opens YouTube, not the app
+  ///
+  /// In en, this message translates to:
+  /// **'Watch live video from Sri Harmandir Sahib on YouTube. Opens YouTube in your browser.'**
+  String get youtube_live_semantics_web;
 
   /// Small label on the Live Kirtan card on Home, on the row of the LIVE badge. It shows the time now at Sri Harmandir Sahib, so a listener abroad knows which part of the day's programme plays. The time is already written for the listener, for example 7:43 PM or 19:43
   ///

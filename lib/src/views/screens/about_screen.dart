@@ -336,6 +336,8 @@ class _LinkRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Pressable(
       scale: 0.99,
+      // The group clips a ring drawn outside the row.
+      focusInside: true,
       semanticLabel: label,
       onTap: () => _onTap(context),
       child: ConstrainedBox(
@@ -367,6 +369,8 @@ class _Credit extends StatelessWidget {
   Widget build(BuildContext context) {
     return Pressable(
       scale: 0.99,
+      // The group clips a ring drawn outside the row.
+      focusInside: true,
       semanticLabel: source,
       onTap: () => openLink(url),
       child: Padding(

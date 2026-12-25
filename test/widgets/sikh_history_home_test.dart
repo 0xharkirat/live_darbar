@@ -62,11 +62,10 @@ void main() {
     'ਜਨਮ ਦਿਹਾੜਾ ਮਾਤਾ ਸਾਹਿਬ ਕੌਰ ਜੀ',
   ];
 
-  /// The line's text. It is the only rich text on Home: the label, then the
-  /// title. ("TODAY" is also the heading of the tiles, so a plain text search
-  /// would find 2.)
-  /// The history line's text. Home has another line of the same shape, the
-  /// Sangrand row, which is not this one.
+  /// The history line's text: the label, then the title, as 1 rich text.
+  /// ("TODAY" is also the heading of the tiles, so a plain text search would
+  /// find 2.) Home has another line of the same shape, the Sangrand row, which
+  /// is left out.
   Finder line(String text) => find.byElementPredicate(
         (e) =>
             e.widget is Text &&

@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -11,6 +12,7 @@ import 'package:live_darbar/src/core/history_calendar.dart';
 import 'package:live_darbar/src/core/motion.dart';
 import 'package:live_darbar/src/core/palette.dart';
 import 'package:live_darbar/src/core/reader_numbers.dart';
+import 'package:live_darbar/src/core/search_fold.dart';
 import 'package:live_darbar/src/models/sgpc_event.dart';
 import 'package:live_darbar/src/services/reminder_platform.dart';
 import 'package:live_darbar/src/views/widgets/app_nav_bar.dart';
@@ -64,6 +66,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   String? _resultsQuery;
   List<SgpcEvent> _results = const [];
 
+  /// Whether the last search that changed the list kept its length.
+  bool _sameCount = false;
+
   @override
   void initState() {
     super.initState();
@@ -89,7 +94,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     // The results start at the top of the list, not wherever the months had
     // been scrolled to. Clearing the field needs no jump: the months open on
     // today by themselves.
-    if (query.isNotEmpty) {
+    if (searchWords(query).isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_scroll.hasClients) return;
         if (_scroll.offset > 0) _scroll.jumpTo(0);
@@ -110,7 +115,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     }
     if (_resultsQuery != _query) {
       _resultsQuery = _query;
+      final before = _results;
       _results = _index!.search(_query);
+      if (!listEquals(before, _results)) {
+        _sameCount = before.length == _results.length;
+      }
     }
     return _results;
   }
@@ -122,7 +131,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final notifies = ref.watch(reminderPlatformProvider).isSupported;
     final loaded = ref.watch(historyYearProvider);
     final year = loaded.value;
-    final searching = year != null && _query.isNotEmpty;
+    // Punctuation alone is no search: the months stay.
+    final searching = year != null && searchWords(_query).isNotEmpty;
     final searchHeight = _SearchBar.heightOf(context);
 
     return Scaffold(
@@ -163,6 +173,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                             results: _search(year),
                             query: _query,
                             punjabi: punjabi,
+                            nameFirst: _sameCount,
                           )
                         else ...[
                           if (year != null)
@@ -392,12 +403,17 @@ class _SearchResults extends StatelessWidget {
     required this.results,
     required this.query,
     required this.punjabi,
+    required this.nameFirst,
   });
 
   final HistoryYear year;
   final List<SgpcEvent> results;
   final String query;
   final bool punjabi;
+
+  /// Name the first result after the count. A live region speaks only when its
+  /// label changes, and the count alone would not.
+  final bool nameFirst;
 
   @override
   Widget build(BuildContext context) {
@@ -424,7 +440,10 @@ class _SearchResults extends StatelessWidget {
     return Semantics(
       container: true,
       liveRegion: true,
-      label: l10n.history_search_count(results.length),
+      label: [
+        l10n.history_search_count(results.length),
+        if (nameFirst) punjabi ? results.first.titlePa : results.first.titleEn,
+      ].nonNulls.join(', '),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

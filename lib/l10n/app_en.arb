@@ -451,6 +451,10 @@
     "@archive_none": {
         "description": "Shown in the reader when an earlier day has no Hukamnama text: SGPC has none, or the web copy does not reach back that far"
     },
+    "archive_none_web": "The website keeps only the last 30 days. The Live Darbar app has this day.",
+    "@archive_none_web": {
+        "description": "Shown in the reader on the web when a link names a day older than the website keeps. The phone apps still have it"
+    },
     "archive_failed": "This Hukamnama could not be loaded",
     "@archive_failed": {
         "description": "Shown in the reader when an earlier day's text fails to load, for example with no network"
@@ -466,6 +470,10 @@
     "sangrand_title": "Sangrand Hukamnama",
     "@sangrand_title": {
         "description": "Title of the page with the Sangrand Hukamnama: the pauri of Barah Maha Maajh for the Sikh month"
+    },
+    "sangrand_unavailable": "The Sangrand Hukamnama could not be loaded",
+    "@sangrand_unavailable": {
+        "description": "Shown on the Sangrand page when the Sikh date or the bundled text cannot be read, with a retry button"
     },
     "barah_maha": "Barah Maha",
     "@barah_maha": {
@@ -493,7 +501,7 @@
     },
     "reader_options": "Reading options",
     "@reader_options": {
-        "description": "The Aa button in the Hukamnama reader, and the title of the sheet it opens: text size and meanings"
+        "description": "The Aa button in the Hukamnama reader, and the title of the sheet it opens: text size, meanings and pause colours"
     },
     "reader_text_size": "Text size",
     "@reader_text_size": {
@@ -906,6 +914,10 @@
     "youtube_live_semantics": "Watch live video from Sri Harmandir Sahib on YouTube. Opens the YouTube app.",
     "@youtube_live_semantics": {
         "description": "What a screen reader says for the Home row that opens the live video on YouTube. It also says the row leaves this app"
+    },
+    "youtube_live_semantics_web": "Watch live video from Sri Harmandir Sahib on YouTube. Opens YouTube in your browser.",
+    "@youtube_live_semantics_web": {
+        "description": "The web version of youtube_live_semantics: a browser opens YouTube, not the app"
     },
     "amritsar_time_now": "{time} in Amritsar",
     "@amritsar_time_now": {

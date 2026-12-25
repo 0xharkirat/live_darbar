@@ -85,11 +85,11 @@ void main() {
   for (final locale in ['en', 'pa']) {
     // Hark, 6 November: the globe sat inside the other icons in English, and
     // the whole row floated to the middle in Punjabi, whose label is shorter.
-    // The test font is wider than the app's, so the switch fits beside the
-    // label in some of these and drops under it in others. Both must line up.
-    for (final (layout, size) in [
-      ('on an iPad', const Size(2048, 2732)),
-      ('on a phone', const Size(1170, 2532)),
+    // The test font is wider than the app's: the switch fits beside the label
+    // on the iPad and drops under it on the phone. Both must line up.
+    for (final (layout, size, beside) in [
+      ('on an iPad', const Size(2048, 2732), true),
+      ('on a phone', const Size(1170, 2532), false),
     ]) {
       testWidgets(
           'the language row lines up with the rows under it in $locale, '
@@ -103,7 +103,9 @@ void main() {
 
         final group = tester.getRect(find.byType(SettingsGroup).first);
         final languages = tester.getRect(find.byType(LanguageSwitch));
-        if (languages.top < globe.bottom) {
+        expect(languages.top < globe.bottom, beside,
+            reason: 'beside the label, or under it');
+        if (beside) {
           expect(
             group.right - languages.right,
             lessThanOrEqualTo(16),

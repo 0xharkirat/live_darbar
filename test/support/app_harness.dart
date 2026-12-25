@@ -154,7 +154,8 @@ const desktop = Size(1280, 800);
 /// YouTube rule. [pixelRatio] overrides the ratio that [size] implies.
 /// [youtubeLive] is the service behind that row's file of live streams; by
 /// default the file is not there (404), so the row follows the timetable,
-/// and nothing goes to the network. [sikh] is the Sikh date on home, and
+/// and nothing goes to the network. It counts only with [clock] or
+/// [readClock]. [sikh] is the Sikh date on home, and
 /// [events] is the calendar of Sikh history, which is empty unless a test
 /// gives one.
 /// [widgetInstall] is the phone behind the "add the widget" card. By default
@@ -180,6 +181,8 @@ const desktop = Size(1280, 800);
 /// a day. By default there is none, so a reader shows no Sikh date.
 /// [earlierDay] gives the text of an earlier day in the Hukamnama reader. By
 /// default it is the 2 November fixture re-dated ([fixtureHukamnamaOn]).
+/// [audio] is the player that the controls call. By default the app makes its
+/// own.
 Future<void> pumpApp(
   WidgetTester tester, {
   String locale = 'en',
@@ -207,6 +210,7 @@ Future<void> pumpApp(
   Maintenance? maintenance,
   SangrandTable? sangrandTable,
   Future<Hukamnama> Function(DateTime day)? earlierDay,
+  AudioController? audio,
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
   AppType.tracking = locale != 'pa';
@@ -217,6 +221,7 @@ Future<void> pumpApp(
 
   final allOverrides = <Override>[
     nowPlayingProvider.overrideWithValue(now),
+    if (audio != null) audioController.overrideWithValue(audio),
     livePlaybackProvider.overrideWith(
       (ref) => Stream.value(now.live ?? const LivePlaybackState()),
     ),
@@ -247,7 +252,7 @@ Future<void> pumpApp(
     // would depend on when the suite runs. A test that gives [clock] or
     // [readClock] gets the real rule at that moment. Nothing asks the
     // network: without [youtubeLive], the published file is not there.
-    if (clock == null && readClock == null && youtubeLive == null)
+    if (clock == null && readClock == null)
       youtubeLiveProvider.overrideWithValue(null),
     youtubeLiveServiceProvider.overrideWithValue(
       youtubeLive ??
@@ -298,8 +303,10 @@ Future<void> pumpApp(
           navigatorObservers: [ref.watch(pageNamesProvider)],
           scrollBehavior: AppScrollBehavior(web: web),
           initialRoute: initialRoute,
-          home: const HomeScreen(),
-          onGenerateRoute: AppRoutes.generator(web: web),
+          onGenerateRoute:
+              AppRoutes.generator(home: const HomeScreen(), web: web),
+          onGenerateInitialRoutes:
+              AppRoutes.initialRoutes(home: const HomeScreen(), web: web),
         ),
       ),
     ),

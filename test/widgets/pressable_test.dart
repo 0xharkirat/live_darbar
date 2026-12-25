@@ -121,12 +121,27 @@ void main() {
     });
 
     testWidgets('Tab passes over a button that is off', (tester) async {
-      await tester.pumpWidget(const MaterialApp(
-        home: Pressable(onTap: null, child: SizedBox(width: 80, height: 48)),
+      var taps = 0;
+      await tester.pumpWidget(MaterialApp(
+        home: Column(
+          children: [
+            const Pressable(
+              onTap: null,
+              child: SizedBox(width: 80, height: 48),
+            ),
+            Pressable(
+              onTap: () => taps++,
+              child: const SizedBox(width: 80, height: 48),
+            ),
+          ],
+        ),
       ));
+      // A button that is off draws no ring even with the focus, so the proof
+      // is where 1 Tab lands: Enter must reach the button after it.
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
-      expect(_ring(tester), isFalse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(taps, 1);
     });
   });
 

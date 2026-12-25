@@ -229,11 +229,7 @@ void main() {
     ) async {
       await pumpApp(tester, web: true, initialRoute: '/nowhere');
 
-      // Flutter says so, once, and carries on with home.
-      expect(
-        tester.takeException().toString(),
-        contains('Could not navigate to initial route'),
-      );
+      expect(tester.takeException(), isNull);
       expect(find.byType(HomeScreen), findsOneWidget);
       expect(_navigator(tester).canPop(), isFalse);
     });

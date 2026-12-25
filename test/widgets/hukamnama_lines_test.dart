@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart' show CupertinoSwitch;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -192,7 +194,9 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('reader_meaning_english'), isFalse);
 
-    // The next visit opens the same way.
+    // The next visit opens the same way. A new tree, so a new ProviderScope
+    // reads the saved choice.
+    await tester.pumpWidget(const SizedBox());
     await pump(tester, day, saved: {'reader_meaning_english': false});
     expect(find.text(first.english!), findsNothing);
     expect(find.text(first.punjabi!), findsOneWidget);
@@ -350,6 +354,26 @@ void main() {
         )
         .first;
 
+    /// Reads the page from the top to its end, and says whether the Sangrand
+    /// section showed on the way. The list is lazy, so a look at 1 scroll
+    /// position would miss it.
+    Future<bool> readsSangrand(WidgetTester tester) async {
+      await tester.pumpAndSettle();
+      final position = tester.state<ScrollableState>(page).position..jumpTo(0);
+      await tester.pumpAndSettle();
+      var seen = false;
+      while (true) {
+        seen = seen ||
+            find.text(en.sangrand_title).evaluate().isNotEmpty ||
+            find.text(pauri).evaluate().isNotEmpty;
+        if (position.pixels >= position.maxScrollExtent) return seen;
+        position.jumpTo(
+          math.min(position.pixels + 400, position.maxScrollExtent),
+        );
+        await tester.pumpAndSettle();
+      }
+    }
+
     testWidgets('reads the month\'s pauri after the Hukamnama', (tester) async {
       final day = _mirrorDay();
       await pump(tester, day, now: morning, sikh: katak(1));
@@ -372,15 +396,15 @@ void main() {
         find.textContaining('In the month of Katak, do good deeds.'),
         findsOneWidget,
       );
+      expect(await readsSangrand(tester), isTrue,
+          reason: 'the walk that the next 2 tests rely on finds it');
     });
 
     testWidgets('reads nothing more on another day of the month', (
       tester,
     ) async {
       await pump(tester, _mirrorDay(), now: morning, sikh: katak(22));
-      await scrollToEnd(tester);
-      expect(find.text(pauri), findsNothing);
-      expect(find.text(en.sangrand_title), findsNothing);
+      expect(await readsSangrand(tester), isFalse);
     });
 
     testWidgets('reads nothing more over an earlier day\'s Hukamnama', (
@@ -393,8 +417,7 @@ void main() {
         now: DateTime.utc(2026, 11, 3, 0, 30),
         sikh: katak(1),
       );
-      await scrollToEnd(tester);
-      expect(find.text(pauri), findsNothing);
+      expect(await readsSangrand(tester), isFalse);
     });
   });
 
@@ -448,9 +471,19 @@ void main() {
     );
     addTearDown(() => tester.binding.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, null));
+    double keyOpacity() => tester
+        .widget<AnimatedOpacity>(find
+            .ancestor(
+              of: find.text(en.reader_pause_long),
+              matching: find.byType(AnimatedOpacity),
+            )
+            .first)
+        .opacity;
+    expect(keyOpacity(), 1);
     await tester.tap(find.text(en.reader_pauses_show));
     expect(ticks, ['HapticFeedbackType.selectionClick']);
     await tester.pumpAndSettle();
+    expect(keyOpacity(), lessThan(1), reason: 'the key dims with them off');
     await closeOptions(tester);
 
     // 1 span, in 1 colour.
@@ -461,6 +494,28 @@ void main() {
     expect(line.textSpan!.children, isNull);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('reader_pauses'), isFalse);
+  });
+
+  testWidgets('opens with the pause colours off, as they were left', (
+    tester,
+  ) async {
+    await pump(tester, _mirrorDay(), saved: {'reader_pauses': false});
+
+    final line = tester
+        .widgetList<SelectableText>(find.byType(SelectableText))
+        .singleWhere((t) =>
+            t.textSpan?.toPlainText() == 'ਹਰਿ ਬਿਨੁ ਰਹਿ ਨ ਸਕਉ ਇਕ ਰਾਤੀ ॥');
+    expect(line.textSpan!.children, isNull);
+    await openOptions(tester);
+    expect(
+      tester
+          .widget<CupertinoSwitch>(find.descendant(
+            of: find.byKey(const ValueKey('reader-pauses')),
+            matching: find.byType(CupertinoSwitch),
+          ))
+          .value,
+      isFalse,
+    );
   });
 
   testWidgets('names who wrote the meanings and the pauses', (tester) async {
@@ -502,7 +557,6 @@ void main() {
     await pump(tester, day);
 
     expect(find.text(day.lines.first.gurmukhi), findsOneWidget);
-    expect(find.textContaining('Dr. Sant Singh Khalsa'), findsNothing);
     // No meanings under the lines to choose, so the options have no choice.
     await openOptions(tester);
     expect(find.text(en.reader_text_size), findsOneWidget);
@@ -512,6 +566,8 @@ void main() {
     // SGPC's meaning of the whole shabad is then the only meaning, so it stays,
     // and SGPC is named for it.
     await scrollToEnd(tester);
+    // The credit for the lines' meanings would be here, above the source.
+    expect(find.textContaining('Dr. Sant Singh Khalsa'), findsNothing);
     expect(find.text(en.meaning), findsOneWidget);
     expect(find.text(en.text_source(kHukamnamaSourceName)), findsOneWidget);
   });

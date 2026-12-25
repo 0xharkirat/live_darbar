@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -148,7 +150,16 @@ void main() {
     });
   });
 
-  test('the page has its own address, /sangrand', () {
-    expect(AppRoutes.sangrand, '/sangrand');
+  testWidgets('the page has its own address, /sangrand', (tester) async {
+    await pump(tester, const Scaffold());
+
+    // The address as a link or a browser gives it, not the app's constant.
+    unawaited(
+      Navigator.of(tester.element(find.byType(Scaffold)))
+          .pushNamed('/sangrand'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SangrandScreen), findsOneWidget);
   });
 }

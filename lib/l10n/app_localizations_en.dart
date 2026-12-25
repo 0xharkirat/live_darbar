@@ -326,6 +326,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get archive_none => 'There is no Hukamnama for this day.';
 
   @override
+  String get archive_none_web => 'The website keeps only the last 30 days. The Live Darbar app has this day.';
+
+  @override
   String get archive_failed => 'This Hukamnama could not be loaded';
 
   @override
@@ -336,6 +339,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sangrand_title => 'Sangrand Hukamnama';
+
+  @override
+  String get sangrand_unavailable => 'The Sangrand Hukamnama could not be loaded';
 
   @override
   String get barah_maha => 'Barah Maha';
@@ -658,6 +664,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get youtube_live_semantics => 'Watch live video from Sri Harmandir Sahib on YouTube. Opens the YouTube app.';
+
+  @override
+  String get youtube_live_semantics_web => 'Watch live video from Sri Harmandir Sahib on YouTube. Opens YouTube in your browser.';
 
   @override
   String amritsar_time_now(String time) {

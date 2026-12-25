@@ -54,6 +54,7 @@ import 'package:live_darbar/src/views/widgets/demo_film.dart';
 import 'package:live_darbar/src/views/widgets/widget_steps_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/app_harness.dart' show fixtureHukamnamaOn;
 import '../support/fake_reminder_platform.dart';
 import '../support/fake_film_player.dart';
 import '../support/fake_widget_install.dart';
@@ -371,15 +372,9 @@ void main() {
 
   // The archive: an earlier day in the same reader, and the sheet that picks
   // the day. The date line at the top opens the sheet.
-  final earlierDay = hukamnamaForDayProvider.overrideWith((ref, day) async {
-    final json = jsonDecode(
-      File('test/fixtures/sgpc_hukamnama_2026_11_02.json').readAsStringSync(),
-    ) as Map<String, dynamic>;
-    final text = json['hukamnama'] as Map<String, dynamic>;
-    text['date'] = sgpcDayIso(day);
-    text['ang'] = '${600 + day.day}';
-    return Hukamnama.fromSgpc(json);
-  });
+  final earlierDay = hukamnamaForDayProvider.overrideWith(
+    (ref, day) async => fixtureHukamnamaOn(day),
+  );
   final sevenNovember = DateTime.utc(2026, 11, 7, 6);
 
   for (final locale in ['en', 'pa']) {
@@ -801,7 +796,9 @@ Future<void> _shot(WidgetTester tester, String name) async {
     find.byKey(_shotKey),
   );
   await tester.runAsync(() async {
-    final image = await boundary.toImage(pixelRatio: _targets[_shotTarget]!.dpr);
+    // The ratio of the view now: a test can change it after [_pump].
+    final image =
+        await boundary.toImage(pixelRatio: tester.view.devicePixelRatio);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     File('$_shotDir/$name.png')
       ..createSync(recursive: true)

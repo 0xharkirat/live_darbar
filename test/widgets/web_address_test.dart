@@ -48,10 +48,24 @@ void main() {
         lessThan(index.indexOf('flutter_bootstrap.js')),
       );
       final code = script!.group(1)!;
-      expect(code, contains('location.hash'));
-      expect(code, contains('history.replaceState'));
-      // The app is served from /app/, so the base href leads the path.
-      expect(code, contains("querySelector('base')"));
+      // Whole statements: nothing here runs the script, so a changed join or a
+      // dropped query must change the text that is looked for.
+      final statements = code.split('\n').map((line) => line.trim()).toList();
+      expect(statements, contains('var hash = location.hash;'));
+      expect(statements, contains("if (hash.indexOf('#/') !== 0) return;"));
+      // The app is served from /app/, so the base href leads the path. The
+      // page follows without its "#/", and a query before the # is kept, with
+      // 1 "?" only.
+      for (final statement in [
+        "var base = document.querySelector('base')"
+            ".getAttribute('href') || '/';",
+        'var path = hash.slice(2);',
+        'var query = location.search.slice(1);',
+        "if (query) path += (path.indexOf('?') < 0 ? '?' : '&') + query;",
+        "history.replaceState(null, '', base + path);",
+      ]) {
+        expect(statements, contains(statement));
+      }
     });
   });
 }

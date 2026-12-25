@@ -58,20 +58,23 @@ class LanguageSwitch extends ConsumerWidget {
 
     Widget option(String code, String label, {required bool first}) {
       final active = locale == code;
+      final choose = active
+          ? null
+          : () {
+              // A tick for a choice made, on the same frame as the change.
+              HapticFeedback.selectionClick();
+              ref.read(localeController.notifier).toggleLocale();
+            };
       return Semantics(
         selected: active,
         button: true,
         label: '${l10n.language_tooltip}: $label',
         excludeSemantics: true,
+        // The gesture's tap is excluded with its text, so it is given here.
+        onTap: choose,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: active
-              ? null
-              : () {
-                  // A tick for a choice made, on the same frame as the change.
-                  HapticFeedback.selectionClick();
-                  ref.read(localeController.notifier).toggleLocale();
-                },
+          onTap: choose,
           // The frame's edge is part of the target, so a tap anywhere in the
           // frame lands.
           child: Padding(

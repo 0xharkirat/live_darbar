@@ -16,6 +16,7 @@ import 'package:live_darbar/src/models/sgpc_event.dart';
 import 'package:live_darbar/src/models/sikh_date.dart';
 import 'package:live_darbar/src/services/reminder_platform.dart';
 import 'package:live_darbar/src/views/screens/history_screen.dart';
+import 'package:live_darbar/src/views/widgets/pressable.dart';
 import 'package:flutter/material.dart' show MaterialApp;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -119,6 +120,19 @@ void main() {
 
   Size viewport(WidgetTester tester) =>
       tester.view.physicalSize / tester.view.devicePixelRatio;
+
+  /// The letter spacing [text] is drawn with, after the theme's text style has
+  /// filled what the widget's own style leaves out.
+  double drawnSpacing(WidgetTester tester, String text) =>
+      tester
+          .widget<RichText>(find.descendant(
+            of: find.text(text),
+            matching: find.byType(RichText),
+          ))
+          .text
+          .style
+          ?.letterSpacing ??
+      0;
 
   group('the year', () {
     testWidgets('groups the days by month, in the order of the year', (
@@ -411,11 +425,7 @@ void main() {
         '੩',
         'ਗੁਰਿਆਈ ਦਿਵਸ ਸ੍ਰੀ ਗੁਰੂ ਹਰਿਕ੍ਰਿਸ਼ਨ ਸਾਹਿਬ ਜੀ',
       ]) {
-        expect(
-          tester.widget<Text>(find.text(text)).style!.letterSpacing ?? 0,
-          0,
-          reason: text,
-        );
+        expect(drawnSpacing(tester, text), 0, reason: text);
       }
     });
 
@@ -508,6 +518,15 @@ void main() {
     double top(WidgetTester tester, String title) =>
         tester.getTopLeft(find.text(title)).dy;
 
+    /// The months are back and the page is on today: its row is on screen,
+    /// under the field, near the top.
+    void expectOnToday(WidgetTester tester) {
+      expect(find.text('TODAY').hitTestable(), findsOneWidget);
+      final y = tester.getTopLeft(find.text('TODAY')).dy;
+      expect(y, greaterThan(tester.getBottomLeft(field).dy));
+      expect(y, lessThan(viewport(tester).height * 0.45));
+    }
+
     testWidgets('has a field with a hint, in English and in Punjabi', (
       tester,
     ) async {
@@ -522,13 +541,11 @@ void main() {
     });
 
     testWidgets('names the field for a screen reader', (tester) async {
-      final handle = tester.ensureSemantics();
       await pump(tester);
 
       final node = tester.getSemantics(field);
       expect(node.label, contains(en.history_search_hint));
       expect(node.flagsCollection.isTextField, isTrue);
-      handle.dispose();
     });
 
     testWidgets('stays in reach while the page is scrolled to today', (
@@ -686,8 +703,13 @@ void main() {
       await pump(tester);
 
       await type(tester, '   ');
+      // A row of search results says TODAY too, so look for what only the
+      // months have.
+      expect(find.text('NOVEMBER 2026'), findsOneWidget);
+      expect(find.text(en.history_screen_intro('558'), skipOffstage: false),
+          findsOneWidget);
+      expect(find.text(en.history_search_empty('   ')), findsNothing);
       expect(find.text('TODAY'), findsOneWidget);
-      expect(find.text(en.history_search_empty('')), findsNothing);
     });
 
     testWidgets('clearing with the button brings the months back, on today', (
@@ -702,7 +724,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(tester.widget<CupertinoTextField>(field).controller!.text, '');
-      expect(find.text('TODAY'), findsOneWidget);
+      expectOnToday(tester);
       expect(find.text('Punjabi Suba Divas'), findsOneWidget);
       expect(find.text('Bandi Chhor Divas (Diwali)'), findsOneWidget,
           reason: 'in the months again');
@@ -718,7 +740,7 @@ void main() {
       await type(tester, '');
       await tester.pump(const Duration(milliseconds: 500));
 
-      expect(find.text('TODAY'), findsOneWidget);
+      expectOnToday(tester);
       expect(find.text('NOVEMBER 2026'), findsOneWidget);
     });
 
@@ -819,7 +841,6 @@ void main() {
     testWidgets('a screen reader hears how many events fit, then the rows', (
       tester,
     ) async {
-      final handle = tester.ensureSemantics();
       await pump(tester);
       await type(tester, 'bandi chhor');
 
@@ -828,20 +849,13 @@ void main() {
 
       await type(tester, 'tegh bahadur');
       expect(find.bySemanticsLabel(en.history_search_count(4)), findsOneWidget);
-      handle.dispose();
     });
 
     testWidgets('Punjabi: no letter spacing in the field or the rows', (
       tester,
     ) async {
       await pump(tester, locale: 'pa');
-      expect(
-          tester
-                  .widget<Text>(find.text(pa.history_search_hint))
-                  .style!
-                  .letterSpacing ??
-              0,
-          0,
+      expect(drawnSpacing(tester, pa.history_search_hint), 0,
           reason: 'the hint');
 
       await type(tester, 'ਬੰਦੀ ਛੋੜ');
@@ -855,23 +869,19 @@ void main() {
               0,
           0,
           reason: 'the words typed');
-      expect(
-        tester
-                .widget<Text>(find.text('ਬੰਦੀ ਛੋੜ ਦਿਵਸ (ਦਿਵਾਲੀ)'))
-                .style!
-                .letterSpacing ??
-            0,
-        0,
-        reason: 'the row',
-      );
+      expect(drawnSpacing(tester, 'ਬੰਦੀ ਛੋੜ ਦਿਵਸ (ਦਿਵਾਲੀ)'), 0,
+          reason: 'the row');
     });
 
     testWidgets('Gurmukhi typed into an English app has room for its marks', (
       tester,
     ) async {
       await pump(tester);
+      await type(tester, 'ਬੰਦੀ ਛੋੜ');
 
-      final style = tester.widget<CupertinoTextField>(field).style!;
+      // The style the words are drawn in.
+      final style =
+          tester.widget<EditableText>(find.byType(EditableText)).style;
       expect(style.height, greaterThanOrEqualTo(1.6));
       expect(style.letterSpacing ?? 0, 0);
     });
@@ -883,6 +893,15 @@ void main() {
 
       expect(tester.takeException(), isNull, reason: 'no overflow');
       expect(find.text('Shaheedi Dihada Baba Deep Singh Ji'), findsOneWidget);
+      // A header too short for the field squeezes it with no exception: it
+      // must hold the line of words and the 10 points above and below.
+      final editable = tester
+          .state<EditableTextState>(find.byType(EditableText))
+          .renderEditable;
+      expect(editable.size.height,
+          greaterThanOrEqualTo(editable.preferredLineHeight - 0.5));
+      expect(large,
+          greaterThanOrEqualTo(editable.preferredLineHeight + 20 - 0.5));
 
       await tester.pumpWidget(const SizedBox());
       await pump(tester);
@@ -899,13 +918,29 @@ void main() {
       await pump(tester);
       await type(tester, 'ban');
 
-      final target = find.ancestor(
-        of: clear,
-        matching: find.byWidgetPredicate(
-          (w) => w is SizedBox && w.width == 44 && w.height == 44,
+      // As it is laid out, which the field around it could make smaller.
+      final size = tester.getSize(
+        find.ancestor(of: clear, matching: find.byType(Pressable)),
+      );
+      expect(size.width, greaterThanOrEqualTo(44));
+      expect(size.height, greaterThanOrEqualTo(44));
+    });
+
+    testWidgets('names the clear button for a screen reader', (tester) async {
+      await pump(tester);
+      await type(tester, 'ban');
+
+      expect(
+        tester.getSemantics(find.ancestor(
+          of: clear,
+          matching: find.byType(Pressable),
+        )),
+        isSemantics(
+          label: en.history_search_clear,
+          isButton: true,
+          hasTapAction: true,
         ),
       );
-      expect(target, findsOneWidget);
     });
 
     testWidgets('does not ask the phone to correct the words', (tester) async {

@@ -6,6 +6,7 @@ import 'package:live_darbar/src/core/app_type.dart';
 import 'package:live_darbar/src/core/motion.dart';
 import 'package:live_darbar/src/core/open_link.dart';
 import 'package:live_darbar/src/core/palette.dart';
+import 'package:live_darbar/src/core/platform.dart';
 import 'package:live_darbar/src/core/youtube_live.dart';
 import 'package:live_darbar/src/views/widgets/pressable.dart';
 
@@ -41,20 +42,23 @@ class YoutubeLiveRow extends ConsumerWidget {
   }
 }
 
-class _Row extends StatelessWidget {
+class _Row extends ConsumerWidget {
   const _Row({required this.link});
 
   /// The video, or the channel's live page, that a tap opens.
   final String link;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Pressable(
         scale: 0.99,
-        semanticLabel: l10n.youtube_live_semantics,
+        // A browser opens YouTube itself, so the web does not name the app.
+        semanticLabel: ref.watch(isWebProvider)
+            ? l10n.youtube_live_semantics_web
+            : l10n.youtube_live_semantics,
         onTap: () => openLink(link),
         child: ExcludeSemantics(
           child: ConstrainedBox(
