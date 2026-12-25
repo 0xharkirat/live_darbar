@@ -9,6 +9,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -53,6 +54,7 @@ import 'package:live_darbar/src/views/widgets/demo_film.dart';
 import 'package:live_darbar/src/views/widgets/widget_steps_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/app_harness.dart' show fixtureHukamnamaOn;
 import '../support/fake_reminder_platform.dart';
 import '../support/fake_film_player.dart';
 import '../support/fake_widget_install.dart';
@@ -66,6 +68,7 @@ import '../support/load_fonts.dart';
 /// The images land in build/screens/. They are for looking at, in review and
 /// for store screenshots; nothing is compared, so they never fail a build.
 void main() {
+  _RealShadowsBinding();
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await loadAppFonts();
@@ -77,6 +80,46 @@ void main() {
       await _shot(tester, 'home_idle_$locale');
     });
   }
+
+  // The keyboard focus ring, on the web and on a tablet with a keyboard.
+  for (var tabs = 1; tabs <= 3; tabs++) {
+    testWidgets('home, keyboard focus, Tab $tabs', (tester) async {
+      await _pump(tester, const HomeScreen());
+      for (var i = 0; i < tabs; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+      await _shot(tester, 'home_focus_$tabs');
+    });
+  }
+
+  testWidgets('quality sheet, keyboard focus', (tester) async {
+    await _pump(tester, const HomeScreen(), now: _livePlaying);
+    showQualitySheet(tester.element(find.byType(HomeScreen)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump(const Duration(milliseconds: 400));
+    await _shot(tester, 'quality_focus');
+  });
+
+  testWidgets('hukamnama reading options, small phone, 2x text', (
+    tester,
+  ) async {
+    await _pump(tester, const HukamnamaScreen());
+    tester.view.physicalSize = const Size(1080, 1920);
+    tester.view.devicePixelRatio = 3;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('reader-options')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.drag(
+        find.byKey(const ValueKey('reader-sheet')), const Offset(0, -900));
+    await tester.pump(const Duration(seconds: 1));
+    await _shot(tester, 'hukamnama_options_2x');
+  });
 
   // Today in Sikh history: 3 November 2026 has 3 events, the most of any day.
   for (final locale in ['en', 'pa']) {
@@ -104,6 +147,30 @@ void main() {
       );
       await tester.pump(const Duration(seconds: 1));
       await _shot(tester, 'history_$locale');
+    });
+  }
+
+  // The search field of the history screen with a query typed: a typo in
+  // English, the first letters in Gurmukhi, and a query that finds nothing.
+  for (final (locale, name, query) in [
+    ('en', 'typo', 'banda singh bahdur'),
+    ('en', 'vaisakhi', 'baisakhi'),
+    ('pa', 'first_letters', 'ਬਛਦ'),
+    ('pa', 'english_in_pa', 'tegh bahadur'),
+    ('en', 'none', 'xyzzy'),
+  ]) {
+    testWidgets('history, search $name, $locale', (tester) async {
+      await _pump(
+        tester,
+        const HistoryScreen(),
+        locale: locale,
+        at: DateTime.utc(2026, 11, 3, 6),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      await tester.enterText(find.byType(CupertinoTextField), query);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await _shot(tester, 'history_search_${name}_$locale');
     });
   }
 
@@ -159,8 +226,10 @@ void main() {
           locale: locale,
           at: DateTime.utc(day.year, day.month, day.day, 6),
         );
-        tops[day.toIso8601String()] =
-            tester.getTopLeft(find.text(locale == 'pa' ? 'ਲਾਈਵ ਦਰਬਾਰ' : 'Live Darbar')).dy;
+        tops[day.toIso8601String()] = tester
+            .getTopLeft(
+                find.text(locale == 'pa' ? 'ਲਾਈਵ ਦਰਬਾਰ' : 'Live Darbar'))
+            .dy;
       }
       expect(tops.values.toSet(), hasLength(1), reason: '$locale: $tops');
     }
@@ -282,6 +351,16 @@ void main() {
   }
 
   for (final locale in ['en', 'pa']) {
+    testWidgets('hukamnama reading options, $locale', (tester) async {
+      await _pump(tester, const HukamnamaScreen(), locale: locale);
+      await tester.tap(find.byKey(const ValueKey('reader-options')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await _shot(tester, 'hukamnama_options_$locale');
+    });
+  }
+
+  for (final locale in ['en', 'pa']) {
     testWidgets('hukamnama meaning, $locale', (tester) async {
       await _pump(tester, const HukamnamaScreen(), locale: locale);
       await tester.drag(
@@ -293,9 +372,45 @@ void main() {
     });
   }
 
+  // The archive: an earlier day in the same reader, and the sheet that picks
+  // the day. The date line at the top opens the sheet.
+  final earlierDay = hukamnamaForDayProvider.overrideWith(
+    (ref, day) async => fixtureHukamnamaOn(day),
+  );
+  final sevenNovember = DateTime.utc(2026, 11, 7, 6);
+
+  for (final locale in ['en', 'pa']) {
+    testWidgets('hukamnama, an earlier day, $locale', (tester) async {
+      await _pump(
+        tester,
+        HukamnamaScreen(day: DateTime.utc(2026, 11, 1)),
+        locale: locale,
+        at: sevenNovember,
+        overrides: [earlierDay],
+      );
+      await tester.pump(const Duration(seconds: 1));
+      await _shot(tester, 'hukamnama_earlier_$locale');
+    });
+
+    testWidgets('hukamnama, archive sheet, $locale', (tester) async {
+      await _pump(
+        tester,
+        const HukamnamaScreen(),
+        locale: locale,
+        at: sevenNovember,
+        overrides: [earlierDay],
+      );
+      await tester.tap(find.byKey(const ValueKey('reader-date')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await _shot(tester, 'hukamnama_archive_sheet_$locale');
+    });
+  }
+
   for (final locale in ['en', 'pa']) {
     testWidgets('quality sheet, $locale', (tester) async {
-      await _pump(tester, const HomeScreen(), now: _livePlaying, locale: locale);
+      await _pump(tester, const HomeScreen(),
+          now: _livePlaying, locale: locale);
       showQualitySheet(tester.element(find.byType(HomeScreen)));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
@@ -460,7 +575,8 @@ void _noop() {}
 /// A listener who played the Hukamnama recording on an earlier visit, so the
 /// card is due.
 void _widgetCardDue() {
-  SharedPreferences.setMockInitialValues({WidgetCardController.playedKey: true});
+  SharedPreferences.setMockInitialValues(
+      {WidgetCardController.playedKey: true});
   addTearDown(() => SharedPreferences.setMockInitialValues({}));
 }
 
@@ -488,7 +604,7 @@ const _shotTarget = String.fromEnvironment('SHOT', defaultValue: 'iphone17pro');
 
 const _targets = {
   'iphone17pro': (size: Size(1206, 2622), dpr: 3.0, top: 186.0, bottom: 102.0),
-  'play': (size: Size(1080, 1920), dpr: 3.0, top: 72.0, bottom: 48.0),
+  'play': (size: Size(1080, 1920), dpr: 2.625, top: 72.0, bottom: 48.0),
   'appstore': (size: Size(1290, 2796), dpr: 3.0, top: 177.0, bottom: 102.0),
   'ipad13': (size: Size(2064, 2752), dpr: 2.0, top: 48.0, bottom: 40.0),
 };
@@ -561,68 +677,73 @@ Future<void> _pump(
   await tester.pumpWidget(
     RepaintBoundary(
       key: _shotKey,
-      child: ProviderScope(
-        // Riverpod retries a provider whose build throws and shows it as
-        // loading meanwhile; a screenshot of an error needs the error.
-        retry: (_, __) => null,
-        overrides: [
-          nowPlayingProvider.overrideWithValue(now),
-          livePlaybackProvider.overrideWith((ref) => Stream.value(now.live!)),
-          audioProgressProvider.overrideWith((ref) => Stream.value(progress)),
-          connectivityController.overrideWith(_Online.new),
-          updateController.overrideWith(_NoUpdate.new),
-          localeController.overrideWith(() => _Locale(locale)),
-          appVersionProvider.overrideWith((ref) async => '3.0.0 (10)'),
-          // The renders show the reminder, which a phone offers.
-          reminderPlatformProvider
-              .overrideWithValue(reminders ?? FakeReminderPlatform()),
-          // The renders show the widget card and its row, which a phone offers.
-          widgetInstallProvider
-              .overrideWithValue(widgetInstall ?? FakeWidgetInstall()),
-          widgetCardSettleProvider.overrideWithValue(Duration.zero),
-          // A render holds no screen timeout.
-          screenAwakeProvider.overrideWithValue(ScreenAwake((_) async {})),
-          // The film in the steps sheet shows its poster: no film plays.
-          filmPlayerFactoryProvider
-              .overrideWithValue((films ?? FakeFilmPlayers()).call),
-          // A render of the reader is not the first open, unless it says so.
-          reminderSettleProvider.overrideWithValue(reminderSettle),
-          // The renders show a listener in Sydney in summer: 12:30 for 7:00 in
-          // Amritsar.
-          localOffsetProvider.overrideWithValue(
-            (_) => const Duration(hours: 11),
-          ),
-          clockProvider.overrideWithValue(() => moment),
-          sikhDateProvider.overrideWith(
-            (ref) async => SikhDate(
-              day: sikhDay,
-              monthIndex: 7,
-              year: 558,
-              gregorian: sgpcDay,
+      // The black of the phone's window, behind the corners of a sheet. The
+      // stores refuse a picture with transparent parts.
+      child: ColoredBox(
+        color: const Color(0xFF000000),
+        child: ProviderScope(
+          // Riverpod retries a provider whose build throws and shows it as
+          // loading meanwhile; a screenshot of an error needs the error.
+          retry: (_, __) => null,
+          overrides: [
+            nowPlayingProvider.overrideWithValue(now),
+            livePlaybackProvider.overrideWith((ref) => Stream.value(now.live!)),
+            audioProgressProvider.overrideWith((ref) => Stream.value(progress)),
+            connectivityController.overrideWith(_Online.new),
+            updateController.overrideWith(_NoUpdate.new),
+            localeController.overrideWith(() => _Locale(locale)),
+            appVersionProvider.overrideWith((ref) async => _version),
+            // The renders show the reminder, which a phone offers.
+            reminderPlatformProvider
+                .overrideWithValue(reminders ?? FakeReminderPlatform()),
+            // The renders show the widget card and its row, which a phone offers.
+            widgetInstallProvider
+                .overrideWithValue(widgetInstall ?? FakeWidgetInstall()),
+            widgetCardSettleProvider.overrideWithValue(Duration.zero),
+            // A render holds no screen timeout.
+            screenAwakeProvider.overrideWithValue(ScreenAwake((_) async {})),
+            // The film in the steps sheet shows its poster: no film plays.
+            filmPlayerFactoryProvider
+                .overrideWithValue((films ?? FakeFilmPlayers()).call),
+            // A render of the reader is not the first open, unless it says so.
+            reminderSettleProvider.overrideWithValue(reminderSettle),
+            // The renders show a listener in Sydney in summer: 12:30 for 7:00 in
+            // Amritsar.
+            localOffsetProvider.overrideWithValue(
+              (_) => const Duration(hours: 11),
             ),
-          ),
-          sgpcEventsProvider.overrideWith(
-            (ref) async => SgpcEventTable.fromJsonString(
-              File('assets/data/sgpc_events_558.json').readAsStringSync(),
+            clockProvider.overrideWithValue(() => moment),
+            sikhDateProvider.overrideWith(
+              (ref) async => SikhDate(
+                day: sikhDay,
+                monthIndex: 7,
+                year: 558,
+                gregorian: sgpcDay,
+              ),
             ),
-          ),
-          hukamnamaProvider.overrideWith(_Fixture.new),
-          sangrandTableProvider.overrideWith(
-            (ref) async => SangrandTable.fromJsonString(
-              File('assets/data/sgpc_sangrands.json').readAsStringSync(),
+            sgpcEventsProvider.overrideWith(
+              (ref) async => SgpcEventTable.fromJsonString(
+                File('assets/data/sgpc_events_558.json').readAsStringSync(),
+              ),
             ),
+            hukamnamaProvider.overrideWith(_Fixture.new),
+            sangrandTableProvider.overrideWith(
+              (ref) async => SangrandTable.fromJsonString(
+                File('assets/data/sgpc_sangrands.json').readAsStringSync(),
+              ),
+            ),
+            if (quality != null)
+              qualityModeProvider.overrideWith(() => _Quality(quality)),
+            ...overrides,
+          ],
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.material,
+            locale: Locale(locale),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: home,
           ),
-          if (quality != null)
-            qualityModeProvider.overrideWith(() => _Quality(quality)),
-          ...overrides,
-        ],
-        child: MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.material,
-          locale: Locale(locale),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: home,
         ),
       ),
     ),
@@ -659,12 +780,34 @@ Future<void> _precache(WidgetTester tester) async {
   if (animated) await tester.pump(const Duration(milliseconds: 600));
 }
 
+/// The test binding, with shadows drawn as a phone draws them.
+///
+/// The usual test binding draws a shadow with no blur, as a hard black block.
+/// The 3.0 store pictures showed one under the hero, the player's artwork and
+/// the floating player, where a phone shows a soft shade.
+class _RealShadowsBinding extends AutomatedTestWidgetsFlutterBinding {
+  @override
+  bool get disableShadows => false;
+}
+
+/// The app's version as About shows it, "3.1.0 (11)", from pubspec.yaml, so
+/// the pictures of a release show that release.
+final String _version = () {
+  final line = File('pubspec.yaml')
+      .readAsLinesSync()
+      .firstWhere((l) => l.startsWith('version:'));
+  final match = RegExp(r'version:\s*([\d.]+)\+(\d+)').firstMatch(line)!;
+  return '${match[1]} (${match[2]})';
+}();
+
 Future<void> _shot(WidgetTester tester, String name) async {
   final boundary = tester.renderObject<RenderRepaintBoundary>(
     find.byKey(_shotKey),
   );
   await tester.runAsync(() async {
-    final image = await boundary.toImage(pixelRatio: _targets[_shotTarget]!.dpr);
+    // The ratio of the view now: a test can change it after [_pump].
+    final image =
+        await boundary.toImage(pixelRatio: tester.view.devicePixelRatio);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     File('$_shotDir/$name.png')
       ..createSync(recursive: true)
@@ -672,12 +815,14 @@ Future<void> _shot(WidgetTester tester, String name) async {
   });
 }
 
-/// The real Hukamnama for 2 November 2026, as SGPC's feed served it.
+/// The real Hukamnama for 2 November 2026, as the mirror serves it: SGPC's
+/// answer with the lines, their meanings and pauses, and the title. So the
+/// store pictures show the reader as a listener sees it (3.1).
 class _Fixture extends HukamnamaController {
   @override
   Future<Hukamnama> build() async {
-    final json =
-        File('test/fixtures/sgpc_hukamnama_2026_11_02.json').readAsStringSync();
+    final json = File('test/fixtures/mirror_hukamnama_2026_11_02.json')
+        .readAsStringSync();
     return Hukamnama.fromSgpc(jsonDecode(json) as Map<String, dynamic>);
   }
 

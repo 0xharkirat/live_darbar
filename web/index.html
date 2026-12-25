@@ -20,8 +20,8 @@
   <link rel="canonical" href="https://darbar.live/app/">
 
   <!-- The card that a link to the app shows in a chat, a post or a search. A
-       crawler reads this file only and ignores what follows the #, so every
-       page of the app shares 1 card. The painting is the landing page's (see
+       crawler reads this file only, and the host answers every /app/ path
+       with it (firebase.json), so every page of the app shares 1 card. The painting is the landing page's (see
        site/index.html). The image must stay an absolute https address. -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Live Darbar">
@@ -129,6 +129,24 @@
       <img class="center" aria-hidden="true" src="splash/img/light-1x.png" alt="" style="background-color: white; border-radius: 16px; padding: 16px;">
   </picture>
   
+  <!--
+    The app's addresses have no # since 7 November 2026: /app/hukamnama, not
+    /app/#/hukamnama. A link shared before that still opens its page: this
+    moves the page from after the # into the path, before Flutter reads it.
+  -->
+  <script id="legacy-hash-address">
+    (function () {
+      var hash = location.hash;
+      if (hash.indexOf('#/') !== 0) return;
+      var base = document.querySelector('base').getAttribute('href') || '/';
+      var path = hash.slice(2);
+      // 1 "?" only: the old link can have a query after the #, before it, or
+      // both.
+      var query = location.search.slice(1);
+      if (query) path += (path.indexOf('?') < 0 ? '?' : '&') + query;
+      history.replaceState(null, '', base + path);
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async=""></script>
 
 

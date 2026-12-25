@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:live_darbar/src/models/hukamnama.dart';
@@ -68,6 +69,55 @@ class HukamnamaCache {
     }
   }
 
+  /// Runs [action] while no other [locked] action runs, in this isolate or
+  /// another: the app and the widget's background refresh share these files.
+  ///
+  /// Best effort, as the rest of the cache: when the lock file cannot be made,
+  /// or stays taken, [action] runs without it.
+  Future<T> locked<T>(Future<T> Function() action) async {
+    File? lock;
+    try {
+      final dir = await _directory();
+      await dir.create(recursive: true);
+      final file = File('${dir.path}/${_prefix}write.lock');
+      for (var tries = 0; lock == null && tries < 100; tries++) {
+        try {
+          await file.create(exclusive: true);
+          lock = file;
+        } on FileSystemException {
+          await _waitFor(file);
+        }
+      }
+    } catch (e) {
+      _log('no lock: $e');
+    }
+    try {
+      return await action();
+    } finally {
+      try {
+        await lock?.delete();
+      } catch (e) {
+        _log('lock not released: $e');
+      }
+    }
+  }
+
+  /// Waits a moment for the holder of [lock]. A lock older than 10 seconds was
+  /// left by a process that died, and is removed.
+  Future<void> _waitFor(File lock) async {
+    try {
+      final age = DateTime.now().difference(await lock.lastModified());
+      if (age > const Duration(seconds: 10)) {
+        await lock.delete();
+        return;
+      }
+    } on FileSystemException {
+      // The holder released it just now.
+      return;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
+
   /// Stores [hukamnama] under its own date and drops older days.
   Future<void> write(Hukamnama hukamnama) async {
     try {
@@ -76,8 +126,10 @@ class HukamnamaCache {
       final name = _nameFor(hukamnama.date);
 
       // Write beside the target and rename, so a crash mid-write leaves the
-      // previous file whole instead of half of a new one.
-      final temp = File('${dir.path}/$name.tmp');
+      // previous file whole instead of half of a new one. Each write has its
+      // own temp file: the app and the widget's background refresh can store
+      // the same day at once, and with 1 shared name the 2 writes mixed in it.
+      final temp = File('${dir.path}/$name.${_tempTag()}.tmp');
       await temp.writeAsString(jsonEncode(hukamnama.toJson()), flush: true);
       await temp.rename('${dir.path}/$name');
 
@@ -93,8 +145,15 @@ class HukamnamaCache {
     }
   }
 
-  /// Deletes `hukamnama_*.json.tmp` files a crash left behind between the
-  /// write and the rename.
+  /// A tag that no other write, in this isolate or another, is using now.
+  static String _tempTag() =>
+      '${DateTime.now().microsecondsSinceEpoch}-${_random.nextInt(1 << 32)}';
+
+  static final _random = Random();
+
+  /// Deletes temp files a crash left behind between the write and the rename:
+  /// `hukamnama_*.json.<tag>.tmp`, and `hukamnama_*.json.tmp` from versions
+  /// before the tag.
   ///
   /// A temp file younger than a minute may belong to a write that is still
   /// running, so it is left alone.
@@ -103,8 +162,18 @@ class HukamnamaCache {
     await for (final entity in dir.list()) {
       if (entity is! File) continue;
       final name = entity.uri.pathSegments.last;
-      if (!name.startsWith(_prefix) || !name.endsWith('$_suffix.tmp')) continue;
-      if ((await entity.lastModified()).isBefore(cutoff)) await entity.delete();
+      if (!name.startsWith(_prefix) ||
+          !name.contains('$_suffix.') ||
+          !name.endsWith('.tmp')) {
+        continue;
+      }
+      try {
+        if ((await entity.lastModified()).isBefore(cutoff)) {
+          await entity.delete();
+        }
+      } on FileSystemException {
+        // Another write renamed or swept it since it was listed.
+      }
     }
   }
 

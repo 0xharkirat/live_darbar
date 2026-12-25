@@ -40,7 +40,7 @@ Future<void> showUpdateSheet(BuildContext context, AppUpdate update) async {
     // [AppUpdate.forced].
     dismissible: !update.forced,
   );
-  if (!update.forced) await updates.dismiss();
+  if (!update.forced) await updates.dismiss(shown: update);
 }
 
 class _UpdateSheet extends ConsumerWidget {

@@ -10,6 +10,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:live_darbar/src/core/palette.dart';
+import 'package:live_darbar/src/home_screen_widget/widget_data.dart';
 import 'package:live_darbar/src/models/hukamnama.dart';
 
 /// Draws the picture the widget picker shows for the Android home screen
@@ -28,7 +29,8 @@ import 'package:live_darbar/src/models/hukamnama.dart';
 /// and the button names use Geist here, where the widget uses the phone's own
 /// sans, so they will not match to the pixel.
 ///
-/// The Gurbani is the Rahao line of the recorded 2 November 2026 Hukamnama.
+/// The Gurbani is the Rahao line of the recorded 2 November 2026 Hukamnama,
+/// with the pauses and the English that the mirror holds for it.
 void main() {
   setUpAll(() async {
     await _loadFonts();
@@ -37,10 +39,11 @@ void main() {
   testWidgets('widget picker preview', (tester) async {
     final text = Hukamnama.fromSgpc(
       jsonDecode(
-        File('test/fixtures/sgpc_hukamnama_2026_11_02.json').readAsStringSync(),
+        File('test/fixtures/mirror_hukamnama_2026_11_02.json')
+            .readAsStringSync(),
       ) as Map<String, dynamic>,
     );
-    final line = hukamnamaPreviewLine(text)!.gurmukhi;
+    final line = widgetLine(text)!;
 
     tester.view.physicalSize = const Size(960, 480);
     tester.view.devicePixelRatio = 3;
@@ -75,7 +78,7 @@ final _shotKey = GlobalKey();
 class _WidgetIllustration extends StatelessWidget {
   const _WidgetIllustration({required this.line, required this.ang});
 
-  final String line;
+  final HukamnamaLine line;
   final int ang;
 
   @override
@@ -87,13 +90,16 @@ class _WidgetIllustration extends StatelessWidget {
       decoration: TextDecoration.none,
     );
     // The widget shrinks the line to fit 2 lines. At the height of this
-    // picture (160 dp, over the 48 dp button row) it settles at 16 sp.
+    // picture (160 dp, over the meaning and the 48 dp buttons) it settles at
+    // 14 sp.
     const gurbani = TextStyle(
       fontFamily: 'TiroGurmukhi',
-      fontSize: 16,
+      fontSize: 14,
       color: Palette.foreground,
       decoration: TextDecoration.none,
     );
+    final pauses = widgetPauses(line);
+    final words = line.gurmukhi.split(' ');
     return Container(
       margin: const EdgeInsets.all(2),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
@@ -123,12 +129,38 @@ class _WidgetIllustration extends StatelessWidget {
               padding: const EdgeInsets.only(top: 2, bottom: 4),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text(
-                  line,
+                child: Text.rich(
+                  TextSpan(children: [
+                    for (var i = 0; i < words.length; i++)
+                      TextSpan(
+                        text: i == 0 ? words[i] : ' ${words[i]}',
+                        style: TextStyle(
+                          color: switch (pauses['$i']) {
+                            'short' => Palette.pauseShort,
+                            'long' => Palette.pauseLong,
+                            _ => null,
+                          },
+                        ),
+                      ),
+                  ]),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: gurbani,
                 ),
+              ),
+            ),
+          ),
+          // 1 line of the English meaning.
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              line.english!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: sans.copyWith(
+                fontSize: 12,
+                fontWeight: FontWeight.w400,
+                color: Palette.muted,
               ),
             ),
           ),

@@ -212,6 +212,8 @@ void main() {
           hasEnabledState: true,
           isEnabled: true,
           hasTapAction: true,
+          isFocusable: true,
+          hasFocusAction: true,
         ),
       );
       handle.dispose();
@@ -307,6 +309,8 @@ void main() {
             hasEnabledState: true,
             isEnabled: true,
             hasTapAction: true,
+            isFocusable: true,
+            hasFocusAction: true,
           ),
           reason: 'one label, not the visible text read again',
         );
@@ -402,6 +406,8 @@ void main() {
           hasEnabledState: true,
           isEnabled: true,
           hasTapAction: true,
+          isFocusable: true,
+          hasFocusAction: true,
           hasSelectedState: true,
           isSelected: selected,
           isInMutuallyExclusiveGroup: true,

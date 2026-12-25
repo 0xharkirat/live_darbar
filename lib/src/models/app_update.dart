@@ -64,15 +64,9 @@ class AppUpdate {
     Map<String, dynamic> json, {
     required int currentBuild,
   }) {
-    final key = _platformKey;
-    if (key == null) return null;
-
-    final entry = json[key];
-    if (entry is! Map) return null;
-
-    final build = entry['build'];
-    final version = entry['version'];
-    if (build is! int || version is! String) return null;
+    final release = _release(json);
+    if (release == null) return null;
+    final (:key, :entry, :build, :version) = release;
     if (build <= currentBuild) return null;
 
     // `minBuild` is optional. Missing, or anything but a whole number from 1
@@ -94,6 +88,27 @@ class AppUpdate {
       notesPa: _notes(notes, 'pa'),
       forced: forced,
     );
+  }
+
+  /// The newest build the manifest names for this platform, or null when it
+  /// names none it can read. [fromManifest] returns null both for "nothing
+  /// newer" and for a bad file, and a check the listener asked for must tell
+  /// the two apart.
+  static int? newestBuild(Map<String, dynamic> json) => _release(json)?.build;
+
+  /// This platform's entry of the manifest, or null when there is none that
+  /// can be read.
+  static ({String key, Map entry, int build, String version})? _release(
+    Map<String, dynamic> json,
+  ) {
+    final key = _platformKey;
+    if (key == null) return null;
+    final entry = json[key];
+    if (entry is! Map) return null;
+    final build = entry['build'];
+    final version = entry['version'];
+    if (build is! int || version is! String) return null;
+    return (key: key, entry: entry, build: build, version: version);
   }
 
   static String _storeUrlFor(String platformKey) =>

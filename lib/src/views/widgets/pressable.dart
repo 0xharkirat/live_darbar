@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:live_darbar/src/core/motion.dart';
+import 'package:live_darbar/src/core/palette.dart';
 
 /// Anything tappable that is bigger than an icon.
 ///
@@ -18,6 +21,9 @@ import 'package:live_darbar/src/core/motion.dart';
 /// a change the thumb does not hide. A row that sits in a group takes [scale]
 /// 1 and the fill alone.
 ///
+/// A keyboard reaches it too: Tab moves to it, a gold ring shows where the
+/// focus is, and Enter or Space taps it. Touch never shows the ring.
+///
 /// Under Reduce Motion the scale becomes a small dim: the feedback stays, the
 /// movement goes. With no scale there is no movement to swap, so the fill is
 /// all the feedback and nothing dims.
@@ -31,6 +37,9 @@ class Pressable extends StatefulWidget {
     this.selected,
     this.inMutuallyExclusiveGroup = false,
     this.scale = Motion.pressScale,
+    this.focusRadius = 17,
+    this.focusInside = false,
+    this.liveRegion = false,
   });
 
   final Widget child;
@@ -52,6 +61,18 @@ class Pressable extends StatefulWidget {
   final bool inMutuallyExclusiveGroup;
   final double scale;
 
+  /// The corner radius of the keyboard focus ring: the target's own radius
+  /// plus the 3 points it stands off. The default fits a control of 14.
+  final double focusRadius;
+
+  /// Draws the ring inside the target, for a row that its group clips. A row
+  /// with [scale] 1 has it inside already.
+  final bool focusInside;
+
+  /// Set while [semanticLabel] reports the result of the tap, so the screen
+  /// reader says it when it changes.
+  final bool liveRegion;
+
   @override
   State<Pressable> createState() => _PressableState();
 }
@@ -59,6 +80,26 @@ class Pressable extends StatefulWidget {
 class _PressableState extends State<Pressable>
     with SingleTickerProviderStateMixin {
   bool _down = false;
+
+  final _focus = FocusNode(debugLabel: 'Pressable');
+
+  /// The platform shows focus now: a keyboard moved it, not a touch.
+  bool _highlight = false;
+
+  /// Whether to draw the ring. A target can hold another, as the hero holds
+  /// its play button, and only the one that has the focus itself shows it.
+  bool _ring = false;
+
+  void _syncRing() {
+    final ring = _highlight && _focus.hasPrimaryFocus;
+    if (ring != _ring && mounted) setState(() => _ring = ring);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_syncRing);
+  }
 
   /// The scale itself. The controller's value is the scale, and a spring
   /// drives it, so [_retarget] can start a new spring from the current value
@@ -112,9 +153,21 @@ class _PressableState extends State<Pressable>
 
   @override
   void dispose() {
+    _focus.dispose();
     _scale.dispose();
     super.dispose();
   }
+
+  /// Enter and Space. The web sends [ButtonActivateIntent] for Enter, and every
+  /// other case is an [ActivateIntent].
+  late final _actions = <Type, Action<Intent>>{
+    ActivateIntent: CallbackAction<ActivateIntent>(
+      onInvoke: (_) => widget.onTap?.call(),
+    ),
+    ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+      onInvoke: (_) => widget.onTap?.call(),
+    ),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -134,6 +187,16 @@ class _PressableState extends State<Pressable>
               )
             : child)
         : ScaleTransition(scale: _scale, child: child);
+    child = CustomPaint(
+      foregroundPainter: _ring && enabled
+          // A row in a group is clipped by the group, so its ring goes inside.
+          ? _FocusRing(
+              inside: widget.focusInside || widget.scale == 1,
+              radius: widget.focusRadius,
+            )
+          : null,
+      child: child,
+    );
 
     return Semantics(
       button: true,
@@ -142,21 +205,64 @@ class _PressableState extends State<Pressable>
       value: widget.semanticValue,
       selected: widget.selected,
       inMutuallyExclusiveGroup: widget.inMutuallyExclusiveGroup,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: enabled ? (_) => _set(true) : null,
-        onTapUp: enabled ? (_) => _set(false) : null,
-        // Null when off: any tap handler makes a recognizer, and a recognizer
-        // gives the screen reader a tap action on a button that is disabled.
-        onTapCancel: enabled ? () => _set(false) : null,
-        onTap: widget.onTap,
-        child: MouseRegion(
-          cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
-          child: child,
+      liveRegion: widget.liveRegion,
+      child: FocusableActionDetector(
+        enabled: enabled,
+        actions: _actions,
+        focusNode: _focus,
+        onShowFocusHighlight: (show) {
+          _highlight = show;
+          _syncRing();
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: enabled ? (_) => _set(true) : null,
+          onTapUp: enabled ? (_) => _set(false) : null,
+          // Null when off: any tap handler makes a recognizer, and a recognizer
+          // gives the screen reader a tap action on a button that is disabled.
+          onTapCancel: enabled ? () => _set(false) : null,
+          onTap: widget.onTap,
+          child: MouseRegion(
+            cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
+            child: child,
+          ),
         ),
       ),
     );
   }
+}
+
+/// The keyboard focus ring: 2 points of gold, 2 points outside the target, or
+/// just [inside] it. It is painted, so it takes no room and nothing moves when
+/// it shows.
+class _FocusRing extends CustomPainter {
+  const _FocusRing({required this.inside, required this.radius});
+
+  final bool inside;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = Palette.gold;
+    final rect = (Offset.zero & size).inflate(inside ? -3 : 3);
+    // The play and skip buttons are round.
+    if (size.width == size.height) return canvas.drawOval(rect, paint);
+    canvas.drawRSuperellipse(
+      RSuperellipse.fromRectAndRadius(
+        rect,
+        // As round as a control, and no rounder than the target is high.
+        Radius.circular(math.min(radius, rect.shortestSide / 2)),
+      ),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_FocusRing oldDelegate) =>
+      oldDelegate.inside != inside || oldDelegate.radius != radius;
 }
 
 /// Tells [PressFill] whether the [Pressable] around it is held.

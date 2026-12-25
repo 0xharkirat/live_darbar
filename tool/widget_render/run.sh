@@ -3,6 +3,7 @@
 # Needs a Mac with Xcode. See docs/DESIGN.md, "Home screen widget".
 #
 #     tool/widget_render/run.sh
+#     tool/widget_render/run.sh --se    also the smallest iPhone, for review
 set -eu
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 build="${TMPDIR:-/tmp}/live_darbar_widget_render"
@@ -18,4 +19,4 @@ taskpolicy -b swiftc -parse-as-library -O \
   "$root/ios/LiveDarbarWidget/WidgetStore.swift" \
   "$root/ios/Runner/WidgetPlayIntents.swift"
 
-"$build/render" "$root/assets/fonts/TiroGurmukhi-400.ttf" "$root/assets/images"
+"$build/render" "$root/assets/fonts/TiroGurmukhi-400.ttf" "$root/assets/images" "$@"

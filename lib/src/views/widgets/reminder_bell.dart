@@ -31,6 +31,8 @@ class ReminderBell extends ConsumerWidget {
       label: l10n.reminder_setting,
       value: on ? l10n.reminder_on : l10n.reminder_off,
       excludeSemantics: true,
+      // The button's own tap is excluded with its icon, so it is given here.
+      onTap: () => showReminderPrompt(context),
       child: CupertinoButton(
         padding: EdgeInsets.zero,
         minimumSize: const Size(44, 44),

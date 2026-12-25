@@ -14,6 +14,7 @@ import 'package:live_darbar/src/controllers/now_playing_controller.dart';
 import 'package:live_darbar/src/controllers/sgpc_events_controller.dart';
 import 'package:live_darbar/src/controllers/sikh_date_controller.dart';
 import 'package:live_darbar/src/controllers/update_controller.dart';
+import 'package:live_darbar/src/controllers/youtube_live_controller.dart';
 import 'package:live_darbar/src/home_screen_widget/widget_data.dart';
 import 'package:live_darbar/src/core/app_type.dart';
 import 'package:live_darbar/src/core/clock.dart';
@@ -24,11 +25,13 @@ import 'package:live_darbar/src/core/text_scale.dart';
 import 'package:live_darbar/src/core/motion.dart';
 import 'package:live_darbar/src/core/palette.dart';
 import 'package:live_darbar/src/core/reader_numbers.dart';
+import 'package:live_darbar/src/core/share.dart';
 import 'package:live_darbar/src/models/app_update.dart';
 import 'package:live_darbar/src/models/hukamnama.dart';
 import 'package:live_darbar/src/models/sgpc_day.dart';
 import 'package:live_darbar/src/models/sikh_date.dart';
 import 'package:live_darbar/src/views/app_router.dart';
+import 'package:live_darbar/src/views/widgets/amritsar_clock.dart';
 import 'package:live_darbar/src/views/widgets/artwork.dart';
 import 'package:live_darbar/src/views/widgets/equalizer.dart';
 import 'package:live_darbar/src/views/widgets/language_switch.dart';
@@ -39,7 +42,9 @@ import 'package:live_darbar/src/views/widgets/pressable.dart';
 import 'package:live_darbar/src/views/widgets/reminder_sheet.dart';
 import 'package:live_darbar/src/views/widgets/update_sheet.dart';
 import 'package:live_darbar/src/views/widgets/whats_new_sheet.dart';
+import 'package:live_darbar/src/views/widgets/sangrand_row.dart';
 import 'package:live_darbar/src/views/widgets/widget_card.dart';
+import 'package:live_darbar/src/views/widgets/youtube_live_row.dart';
 
 /// Today at Darbar Sahib, on one screen.
 ///
@@ -94,6 +99,9 @@ class HomeScreen extends ConsumerWidget {
                     Text(l10n.app_title, style: AppType.largeTitle),
                     const SizedBox(height: 20),
                     const _LiveHero(),
+                    // Only while SGPC's video stream is on. It follows the
+                    // checked answer, and the usual hours when there is none.
+                    const YoutubeLiveRow(),
                     const SizedBox(height: 32),
                     Text(l10n.today.toUpperCase(), style: AppType.eyebrow),
                     const SizedBox(height: 12),
@@ -109,6 +117,9 @@ class HomeScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 16),
                     const _ReadCard(),
+                    // The month's pauri of Barah Maha, the Sangrand
+                    // Hukamnama.
+                    const SangrandRow(),
                     // Empty until the listener has played the Hukamnama and
                     // come back. It sits last, so the order above it stays.
                     const WidgetCard(),
@@ -196,6 +207,10 @@ class _DailyRefreshState extends ConsumerState<_DailyRefresh> {
     // The maintenance banner leaves when the work ends, without a restart.
     ref.invalidate(releaseManifestProvider);
     ref.invalidate(sikhDateProvider);
+    // Ask for the checked answer at once: the 5-minute asks stop in the
+    // background. The row's own timer can lag there too.
+    ref.invalidate(youtubeLiveCheckProvider);
+    ref.invalidate(youtubeLiveProvider);
     ref.read(hukamnamaProvider.notifier).refresh();
   }
 
@@ -481,6 +496,7 @@ class _LiveHero extends ConsumerWidget {
 
     return Pressable(
       semanticLabel: l10n.live_kirtan,
+      focusRadius: 31,
       onTap: () => togglePlayback(ref, kLiveIndex),
       child: AspectRatio(
         aspectRatio: 1.4,
@@ -526,7 +542,26 @@ class _LiveHero extends ConsumerWidget {
                 Positioned(
                   top: 16,
                   left: 16,
-                  child: _Painted(child: LiveBadge(playing: playing, onImage: true)),
+                  right: 16,
+                  child: _Painted(
+                    child: Row(
+                      children: [
+                        LiveBadge(playing: playing, onImage: true),
+                        const SizedBox(width: 12),
+                        // Large text on a small phone shrinks the time to fit,
+                        // rather than cut it or push it into the badge.
+                        const Expanded(
+                          child: Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: AmritsarClock(),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
                 Positioned(
                   left: 20,
@@ -554,7 +589,11 @@ class _LiveHero extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      const PlayButton(index: kLiveIndex, size: 64),
+                      // The card around it does the same, so a keyboard
+                      // stops once, on the card.
+                      const ExcludeFocus(
+                        child: PlayButton(index: kLiveIndex, size: 64),
+                      ),
                     ],
                   )),
                 ),
@@ -598,6 +637,7 @@ class _DailyTile extends ConsumerWidget {
 
     return Pressable(
       semanticLabel: title,
+      focusRadius: 23,
       onTap: () => togglePlayback(ref, index),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -611,10 +651,12 @@ class _DailyTile extends ConsumerWidget {
                 Positioned(
                   right: 10,
                   bottom: 10,
-                  child: PlayButton(
-                    index: index,
-                    size: 44,
-                    look: PlayButtonLook.glass,
+                  child: ExcludeFocus(
+                    child: PlayButton(
+                      index: index,
+                      size: 44,
+                      look: PlayButtonLook.glass,
+                    ),
                   ),
                 ),
                 if (playing)
@@ -690,6 +732,7 @@ class _ReadCard extends ConsumerWidget {
       ].join('  ·  ');
       return Pressable(
         semanticLabel: l10n.read_hukamnama,
+        focusRadius: 23,
         onTap: open,
         child: Container(
           padding: const EdgeInsets.fromLTRB(18, 16, 14, 18),
@@ -738,6 +781,7 @@ class _ReadCard extends ConsumerWidget {
 
     return Pressable(
       semanticLabel: l10n.read_hukamnama,
+      focusRadius: 23,
       onTap: open,
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
@@ -802,9 +846,19 @@ class _Footer extends ConsumerWidget {
 
     return Column(
       children: [
-        link(
-          l10n.about_this_app,
-          () => Navigator.of(context).pushNamed(AppRoutes.about),
+        Wrap(
+          alignment: WrapAlignment.center,
+          children: [
+            link(
+              l10n.about_this_app,
+              () => Navigator.of(context).pushNamed(AppRoutes.about),
+            ),
+            // The share sheet points at the button on an iPad, so the
+            // button's own context goes with it.
+            Builder(
+              builder: (button) => link(l10n.share_app, () => shareApp(button)),
+            ),
+          ],
         ),
         // On the web, the site is often someone's first contact with the
         // app, so it offers the real thing.
@@ -818,10 +872,7 @@ class _Footer extends ConsumerWidget {
           ),
         if (version != null) ...[
           const SizedBox(height: 4),
-          Text(
-            l10n.update_version(version),
-            style: AppType.footnote.copyWith(color: Palette.faint),
-          ),
+          Text(l10n.update_version(version), style: AppType.footnote),
         ],
       ],
     );

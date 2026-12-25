@@ -78,6 +78,14 @@ const _nov2Ids = [
   'NEFV',
 ];
 
+class _NoTitle extends ShabadOsLines {
+  _NoTitle(super.database);
+
+  @override
+  Future<List<ShabadLine>> titleFor(List<ShabadLine> run) =>
+      throw StateError('sqlite3 failed');
+}
+
 void main() {
   group('lettersOf', () {
     test('keeps the letters and drops everything that is not a word', () {
@@ -302,6 +310,145 @@ void main() {
     });
   });
 
+  // 7 November 2026: SGPC's Hukamnama was pauris 69 to 73 of Sidh Gosht, on
+  // Ang 946. SGPC first printed the title "ਰਾਮਕਲੀ ਮਹਲਾ ੧ ਸਿਧ ਗੋਸਟਿ", and then
+  // changed it to "ਰਾਮਕਲੀ ਮਹਲਾ ੧ ਦਖਣੀ ਓਅੰਕਾਰ", the bani before it. Hark asked
+  // for the right title, and a meaning for ੴ.
+  group('the title of a part of a long bani', () {
+    late Directory dir;
+    late ShabadOsLines lines;
+
+    setUpAll(() {
+      if (!hasSqlite) return;
+      dir = Directory.systemTemp.createTempSync('shabad_os_sidh_gosht_test');
+      final file = buildShabadOsDatabase(dir, fixture: shabadOsSidhGosht);
+      lines = ShabadOsLines(
+        ShabadOsDatabase(
+          file,
+          expectedBytes: file.lengthSync(),
+          download: (_) async => fail('It must not download.'),
+        ),
+      );
+    });
+    tearDownAll(() {
+      if (hasSqlite) dir.deleteSync(recursive: true);
+    });
+
+    test('is the title at the start of the bani, not SGPC\'s', () async {
+      final day = _sgpc('2026_11_07');
+      expect(day['gheading1'], 'ਰਾਮਕਲੀ ਮਹਲਾ ੧ ਦਖਣੀ ਓਅੰਕਾਰ');
+
+      final result = await lines.linesFor(day);
+      expect(result.shabad['matched'], isTrue);
+      expect(result.lines, hasLength(30));
+
+      final heading =
+          (result.shabad['heading'] as List).cast<Map<String, Object?>>();
+      expect([
+        for (final h in heading) h['gurmukhi']
+      ], [
+        'ਰਾਮਕਲੀ ਮਹਲਾ ੧ ਸਿਧ ਗੋਸਟਿ ॥',
+        'ੴ ਸਤਿਗੁਰ ਪ੍ਰਸਾਦਿ ॥',
+      ]);
+      expect(heading.first['ang'], 938);
+    }, skip: hasSqlite ? false : 'sqlite3 is not installed');
+
+    test('gives ੴ its meanings', () async {
+      final result = await lines.linesFor(_sgpc('2026_11_07'));
+      final onkar =
+          (result.shabad['heading'] as List).cast<Map<String, Object?>>()[1];
+      expect(
+        onkar['english'],
+        'One Universal Creator God. By The Grace Of The True Guru:',
+      );
+      expect(onkar['punjabi'],
+          'ਅਕਾਲ ਪੁਰਖ ਇੱਕ ਹੈ ਅਤੇ ਸਤਿਗੁਰੂ ਦੀ ਕਿਰਪਾ ਨਾਲ ਮਿਲਦਾ ਹੈ।');
+    }, skip: hasSqlite ? false : 'sqlite3 is not installed');
+
+  });
+
+  group('a heading is the raag and Mehl line, or nothing', () {
+    late Directory dir;
+    late ShabadOsLines lines;
+
+    setUpAll(() {
+      if (!hasSqlite) return;
+      dir = Directory.systemTemp.createTempSync('shabad_os_titles_test');
+      final file = buildShabadOsDatabase(dir, fixture: shabadOsTitles);
+      lines = ShabadOsLines(
+        ShabadOsDatabase(
+          file,
+          expectedBytes: file.lengthSync(),
+          download: (_) async => fail('It must not download.'),
+        ),
+      );
+    });
+    tearDownAll(() {
+      if (hasSqlite) dir.deleteSync(recursive: true);
+    });
+
+    /// The heading for a text that starts on line [at] (from 0) of [group].
+    Future<List<String>> heading(String group, int at) async {
+      final ids = [
+        for (final r in shabadOsRows('lines', shabadOsTitles))
+          if (r['line_group_id'] == group) r,
+      ]..sort((a, b) => (a['line_group_order'] as int)
+          .compareTo(b['line_group_order'] as int));
+      final id = ids[at]['id'] as String;
+      final line = shabadOsRows('asset_lines', shabadOsTitles)
+          .singleWhere((r) => r['line_id'] == id);
+      final title = await lines.titleFor([
+        ShabadLine(
+          id: id,
+          groupId: group,
+          page: (jsonDecode(line['additional'] as String) as Map)['page'] as int,
+          text: line['data'] as String,
+        ),
+      ]);
+      return [for (final l in title) splitVishraam(l.text).text];
+    }
+
+    test('Asa ki Var does not take the title of the Mahala 4 Chhant', () async {
+      // The bani Asa ki Var opens with a Chhant of Mahala 4, and then jumps
+      // to the Var of Mahala 1.
+      expect(await heading('37N', 0), isEmpty, reason: 'a salok');
+      expect(await heading('37N', 1), isEmpty, reason: 'after its sub-header');
+      expect(await heading('3JA', 0), isEmpty, reason: 'ਮਃ ੧');
+      expect(await heading('GK0', 3), [
+        startsWith('ੴ ਸਤਿ ਨਾਮੁ'),
+        'ਆਸਾ ਮਹਲਾ ੧ ॥',
+      ]);
+    }, skip: hasSqlite ? false : 'sqlite3 is not installed');
+
+    test('a sub-header is never the whole heading', () async {
+      expect(await heading('45C', 1), [
+        'ਗਉੜੀ ਸੁਖਮਨੀ ਮਃ ੫ ॥',
+        'ੴ ਸਤਿਗੁਰ ਪ੍ਰਸਾਦਿ ॥',
+      ]);
+    }, skip: hasSqlite ? false : 'sqlite3 is not installed');
+
+    test('a text in the middle of a group does not skip the guards', () async {
+      expect(await heading('45C', 2), [
+        'ਗਉੜੀ ਸੁਖਮਨੀ ਮਃ ੫ ॥',
+        'ੴ ਸਤਿਗੁਰ ਪ੍ਰਸਾਦਿ ॥',
+      ]);
+      expect(await heading('37N', 3), isEmpty);
+      // The group opens with its own title, which is the Granth's heading.
+      expect(await heading('J9V', 4), [
+        'ਗਉੜੀ ਸੁਖਮਨੀ ਮਃ ੫ ॥',
+        'ਸਲੋਕੁ ॥',
+        'ੴ ਸਤਿਗੁਰ ਪ੍ਰਸਾਦਿ ॥',
+      ]);
+    }, skip: hasSqlite ? false : 'sqlite3 is not installed');
+
+    test('a verse with no pause mark or number is not a title', () {
+      final verse = shabadOsRows('asset_lines', shabadOsTitles).singleWhere(
+          (r) => (r['data'] as String).startsWith('ਗੁਰ ਪਰਸਾਦੀ ਰੰਗੇ'));
+      expect(isTitleLine(verse['data'] as String), isFalse);
+    });
+
+  });
+
   group('ShabadOsDatabase.ensure', () {
     late Directory dir;
     setUp(() {
@@ -399,6 +546,30 @@ void main() {
       ]);
       expect(result.shabad['credits'], kCredits);
       expect([for (final l in result.lines) l['id']], _nov2Ids);
+    }, skip: hasSqlite ? false : 'sqlite3 is not installed');
+
+    // SGPC prints the title apart from the text (`gheading1`, `gheading2`).
+    // The mirror gives it from the database too, with its meanings.
+    test('a failed title lookup leaves the heading out, and keeps the lines',
+        () async {
+      final result =
+          await _NoTitle(lines.database).linesFor(_sgpc('2026_11_02'));
+      expect(result.shabad['matched'], isTrue);
+      expect(result.shabad.containsKey('heading'), isFalse);
+      expect([for (final l in result.lines) l['id']], _nov2Ids);
+    }, skip: hasSqlite ? false : 'sqlite3 is not installed');
+
+    test('gives the title line of a shabad, with its meanings', () async {
+      final result = await lines.linesFor(_sgpc('2026_11_02'));
+      final heading =
+          (result.shabad['heading'] as List).cast<Map<String, Object?>>();
+
+      expect([for (final h in heading) h['gurmukhi']], ['ਧਨਾਸਰੀ ਮਹਲਾ ੪ ॥']);
+      expect(heading.single['english'], 'Dhanaasaree, Fourth Mehl:');
+      // Prof. Sahib Singh gives no Punjabi meaning for a raag title.
+      expect(heading.single['punjabi'], isNull);
+      // The title is not a line of the text.
+      expect(result.lines.first['gurmukhi'], isNot(contains('ਮਹਲਾ')));
     }, skip: hasSqlite ? false : 'sqlite3 is not installed');
 
     test('writes the pauses apart from the Gurmukhi', () async {

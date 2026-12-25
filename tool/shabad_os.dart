@@ -53,7 +53,91 @@ const kShabadOsDatabaseBytes = 151965696;
 
 /// Changes whenever the matching rules or the shape of the lines change, so
 /// the mirror looks at every day again once.
-const kMatcherVersion = 1;
+///
+/// 2: the `heading` of the shabad, its title lines with their meanings
+/// (7 November 2026).
+/// 3: a heading only when it is sure, see [_isHeading] (December 2026).
+const kMatcherVersion = 3;
+
+/// The most title lines that a shabad or a bani starts with: the raag and
+/// Mehl line, a second name line, and ੴ.
+const kMaxTitleLines = 3;
+
+/// Whether [text], a line as the database writes it, is a title and not a
+/// verse: it has no pause marks and no verse number, and it says what a title
+/// says (ੴ, a raag, a Mehl, or the name of a part). "ਧਨਾਸਰੀ ਮਹਲਾ ੪ ॥" and
+/// "ੴ ਸਤਿਗੁਰ ਪ੍ਰਸਾਦਿ ॥" are titles. Some verses have no pause mark and no
+/// number either, so their absence is not enough.
+bool isTitleLine(String text) {
+  if (splitVishraam(text).vishraam.isNotEmpty ||
+      RegExp(r'॥\s*[੦-੯0-9]').hasMatch(text)) {
+    return false;
+  }
+  final words = _titleWords(text);
+  if (words.isEmpty) return false;
+  return words.first == 'ੴ' ||
+      _partWords.contains(words.first) ||
+      words.any(_mehlWords.contains) ||
+      _namesRaag(words);
+}
+
+/// Whether [title] says whose composition follows, so that it is sure to be a
+/// heading and not only the name of a part: a line names the raag, or the
+/// saloks of a Bhagat or of Sheikh Fareed, or ੴ opens it beside a Mehl (the
+/// Savaiye and the saloks at the end of the Granth have no raag).
+bool _isHeading(List<ShabadLine> title) {
+  final words = [for (final line in title) _titleWords(line.text)];
+  return words.any((w) =>
+          w.isNotEmpty &&
+          (_namesRaag(w) ||
+              w.first == 'ਸਲੋਕ' && (w.contains('ਭਗਤ') || w.contains('ਸੇਖ')))) ||
+      words.any((w) => w.firstOrNull == 'ੴ') &&
+          words.any((w) => w.any(_mehlWords.contains));
+}
+
+/// Whether [text] only names a part of a composition, such as "ਸਲੋਕੁ ॥" or
+/// "ਅਸਟਪਦੀ ॥". A line with a Mehl, such as "ਮਃ ੧ ॥", is not one of these.
+bool _isPartLine(String text) =>
+    isTitleLine(text) && _titleWords(text).every(_partWords.contains);
+
+/// The words of [text], without the `॥` signs and the numbers.
+List<String> _titleWords(String text) => [
+      for (final word
+          in text.replaceAll(RegExp(r'[॥।੦-੯0-9₀-₉]'), ' ').split(' '))
+        if (word.trim().isNotEmpty) word.trim(),
+    ];
+
+/// A raag opens a title, or stands in a line that has a Mehl or a Bani.
+bool _namesRaag(List<String> words) =>
+    words.first == 'ਰਾਗੁ' ||
+    _raags.contains(words.first) ||
+    words.any((w) => _mehlWords.contains(w) || w == 'ਬਾਣੀ') &&
+        words.any(_raags.contains);
+
+const _mehlWords = {'ਮਹਲਾ', 'ਮਹਲੇ', 'ਮਹਲੁ', 'ਮਹਲ', 'ਮਃ'};
+
+const _partWords = {
+  'ਸਲੋਕੁ',
+  'ਸਲੋਕ',
+  'ਪਉੜੀ',
+  'ਪਵੜੀ',
+  'ਅਸਟਪਦੀ',
+  'ਡਖਣੇ',
+  'ਡਖਣਾ',
+  'ਛੰਤੁ',
+  'ਛੰਤ',
+};
+
+/// The raags, as the title lines of the database spell them.
+const _raags = {
+  'ਸਿਰੀਰਾਗੁ', 'ਸਿਰੀਰਾਗ', 'ਸ੍ਰੀਰਾਗੁ', 'ਸ੍ਰੀਰਾਗ', 'ਮਾਝ', 'ਮਾਂਝ', 'ਗਉੜੀ', //
+  'ਗੌੜੀ', 'ਆਸਾ', 'ਗੂਜਰੀ', 'ਦੇਵਗੰਧਾਰੀ', 'ਬਿਹਾਗੜਾ', 'ਵਡਹੰਸੁ', 'ਸੋਰਠਿ',
+  'ਧਨਾਸਰੀ', 'ਧਨਾਸਿਰੀ', 'ਜੈਤਸਰੀ', 'ਟੋਡੀ', 'ਬੈਰਾੜੀ', 'ਤਿਲੰਗ', 'ਸੂਹੀ',
+  'ਬਿਲਾਵਲੁ', 'ਬਿਲਾਵਲ', 'ਗੋਂਡ', 'ਰਾਮਕਲੀ', 'ਨਟ', 'ਮਾਲੀ', 'ਮਾਰੂ',
+  'ਤੁਖਾਰੀ', 'ਕੇਦਾਰਾ', 'ਭੈਰਉ', 'ਬਸੰਤੁ', 'ਬਸੰਤ', 'ਸਾਰਗ', 'ਸਾਰੰਗ', 'ਮਲਾਰ',
+  'ਕਾਨੜਾ', 'ਕਲਿਆਨ', 'ਕਲਿਆਨੁ', 'ਪ੍ਰਭਾਤੀ', 'ਪਰਭਾਤੀ', 'ਜੈਜਾਵੰਤੀ', 'ਬਿਭਾਸ',
+  'ਆਸਾਵਰੀ',
+};
 
 /// Shabad OS asset id of the Gurmukhi text that all lines come from:
 /// "Shabadaarth", SGPC, Sri Amritsar, 2009 to 2012. It also carries the pause
@@ -628,9 +712,137 @@ ORDER BY page, s.source_order, g.section_order, l.line_group_order
     ];
   }
 
+  /// The lines of the group [groupId], in order.
+  Future<List<ShabadLine>> _groupLines(String groupId) async {
+    final rows = await database.query('''
+SELECT l.id AS id, l.line_group_id AS grp,
+       CAST(json_extract(a.additional, '\$.page') AS INTEGER) AS page,
+       a.data AS text
+FROM lines l
+JOIN asset_lines a ON a.line_id = l.id
+WHERE a.asset_id = '$kGurmukhiAsset' AND a.type = 'primary'
+  AND l.line_group_id = '${_id(groupId)}'
+ORDER BY l.line_group_order
+''');
+    return [for (final row in rows) _lineOf(row)];
+  }
+
+  /// The title lines of the composition that the matched [run] is part of:
+  /// the raag and Mehl line, and ੴ when there is one. Empty when there are
+  /// none to be sure of, because a wrong title is worse than no title: the
+  /// app then shows SGPC's own.
+  ///
+  /// SGPC prints the title apart from the text, and on 7 November 2026 it
+  /// printed the title of the bani before (Dakhni Oankar for a part of Sidh
+  /// Gosht). These come from the database, so they are the Granth's own.
+  ///
+  /// 1. A shabad's title lines open its own group. Those are used when there
+  ///    are 1 to [kMaxTitleLines] of them, they make a heading (see
+  ///    [_isHeading]), and no other composition starts between them and the
+  ///    text.
+  /// 2. A part of a long bani (Sidh Gosht, Sukhmani) starts in a group with no
+  ///    such title. Its title opens the bani, so the title lines of a bani are
+  ///    used when the bani runs from them to the text without a jump in the
+  ///    Granth, and without another composition.
+  Future<List<ShabadLine>> titleFor(List<ShabadLine> run) async {
+    final first = run.first;
+    final own = await _groupLines(first.groupId);
+    final at = own.indexWhere((line) => line.id == first.id);
+    if (at > 0) {
+      var count = own.takeWhile((line) => isTitleLine(line.text)).length;
+      if (count > at) count = at;
+      final title = own.sublist(0, count);
+      if (count <= kMaxTitleLines &&
+          _isHeading(title) &&
+          own.sublist(count, at).every(_sameComposition)) {
+        return title;
+      }
+    }
+    return _baniTitle(first);
+  }
+
+  /// Whether [line] can stand between a title and its text.
+  bool _sameComposition(ShabadLine line) =>
+      !isTitleLine(line.text) || _isPartLine(line.text);
+
+  Future<List<ShabadLine>> _baniTitle(ShabadLine first) async {
+    final holders = await database.query('''
+SELECT bani_id AS bani FROM bani_lines WHERE line_id = '${_id(first.id)}'
+''');
+    List<ShabadLine>? best;
+    int? bestLength;
+    for (final holder in holders) {
+      final rows = await database.query('''
+SELECT l.id AS id, l.line_group_id AS grp,
+       CAST(json_extract(a.additional, '\$.page') AS INTEGER) AS page,
+       a.data AS text, g.section_id AS section, g.section_order AS so,
+       l.line_group_order AS lo
+FROM bani_lines b
+JOIN lines l ON l.id = b.line_id
+JOIN line_groups g ON g.id = l.line_group_id
+JOIN asset_lines a ON a.line_id = l.id
+WHERE a.asset_id = '$kGurmukhiAsset' AND a.type = 'primary'
+  AND b.bani_id = '${_id(holder['bani'])}'
+ORDER BY b.section_order, b.line_order
+''');
+      final at = rows.indexWhere((row) => row['id'] == first.id);
+      if (at < 1 || !_runsOn(rows.sublist(0, at + 1))) continue;
+      final lines = [for (final row in rows.sublist(0, at)) _lineOf(row)];
+      final count = lines.takeWhile((line) => isTitleLine(line.text)).length;
+      final opening = lines.sublist(0, count);
+      if (count > kMaxTitleLines ||
+          !_isHeading(opening) ||
+          !lines.sublist(count).every(_sameComposition)) {
+        continue;
+      }
+      // The nearest of the banis that open with a title for the text.
+      if (bestLength == null || at < bestLength) {
+        best = [
+          for (final line in opening)
+            if (!_isPartLine(line.text)) line,
+        ];
+        bestLength = at;
+      }
+    }
+    return best ?? const [];
+  }
+
+  /// Whether [rows], lines of a bani in its order, run on in the Granth too:
+  /// forward in a group, or on to the next group of the section. A bani such
+  /// as Asa ki Var or Rehras does not: it joins lines from several places, and
+  /// the title of the 1st is not theirs. A bani may leave a line out.
+  bool _runsOn(List<Map<String, Object?>> rows) {
+    for (var i = 1; i < rows.length; i++) {
+      final a = rows[i - 1];
+      final b = rows[i];
+      final next = a['grp'] == b['grp']
+          ? (b['lo'] as int) > (a['lo'] as int)
+          : a['section'] == b['section'] && b['so'] == (a['so'] as int) + 1;
+      if (!next) return false;
+    }
+    return true;
+  }
+
+  ShabadLine _lineOf(Map<String, dynamic> row) => ShabadLine(
+        id: _id(row['id']),
+        groupId: _id(row['grp']),
+        page: row['page'] as int,
+        text: row['text'] as String,
+      );
+
   /// Adds the meanings and the facts to the matched [run].
   Future<LinesResult> buildResult(List<ShabadLine> run, double score) async {
-    final lineIds = [for (final line in run) _id(line.id)];
+    // The heading is extra: without it the app shows SGPC's own, so a fault
+    // here must not take the day's lines away.
+    var title = const <ShabadLine>[];
+    try {
+      title = await titleFor(run);
+    } on Object catch (e) {
+      stderr.writeln('The heading was left out ($e).');
+    }
+    final lineIds = [
+      for (final line in [...title, ...run]) _id(line.id)
+    ];
     final groupIds = {for (final line in run) _id(line.groupId)}.toList();
 
     final meanings = await database.query('''
@@ -640,14 +852,7 @@ WHERE a.type = 'translation' AND a.asset_id IN ('$kEnglishAsset', '$kPunjabiAsse
   AND a.line_id IN (${_quoted(lineIds)})
 ORDER BY a.line_id, a.priority
 ''');
-    final english = <String, String>{};
-    final punjabi = <String, String>{};
-    for (final row in meanings) {
-      final text = _clean(row['text']);
-      if (text == null) continue;
-      final into = row['asset'] == kEnglishAsset ? english : punjabi;
-      into.putIfAbsent(row['line'] as String, () => text);
-    }
+    final (:english, :punjabi) = meaningsByLine(meanings);
 
     final groups = await database.query('''
 SELECT g.id AS grp, au.name AS author, s.name AS section
@@ -672,19 +877,9 @@ WHERE g.id IN (${_quoted(groupIds)})
       }
     }
 
-    final lines = <Map<String, Object?>>[];
-    for (final line in run) {
-      final marked = splitVishraam(line.text);
-      lines.add({
-        'id': line.id,
-        'ang': line.page,
-        'gurmukhi': marked.text,
-        if (marked.vishraam.isNotEmpty)
-          'vishraam': [for (final v in marked.vishraam) v.toJson()],
-        if (english[line.id] != null) 'english': english[line.id],
-        if (punjabi[line.id] != null) 'punjabi': punjabi[line.id],
-      });
-    }
+    Map<String, Object?> json(ShabadLine line) =>
+        lineJson(line, english, punjabi);
+    final lines = [for (final line in run) json(line)];
 
     return LinesResult({
       ...stamp,
@@ -695,6 +890,8 @@ WHERE g.id IN (${_quoted(groupIds)})
       'angEnd': run.last.page,
       'sections': sections,
       'writers': writers,
+      if (title.isNotEmpty)
+        'heading': [for (final line in title) json(line)],
       'assets': {
         'gurmukhi': kGurmukhiAsset,
         'english': kEnglishAsset,
@@ -703,6 +900,40 @@ WHERE g.id IN (${_quoted(groupIds)})
       'credits': kCredits,
     }, lines);
   }
+}
+
+/// The English and the Punjabi meaning of each line, by its id, from [rows] of
+/// `line`, `asset` and `text`, the preferred row of a line first.
+({Map<String, String> english, Map<String, String> punjabi}) meaningsByLine(
+  List<Map<String, Object?>> rows,
+) {
+  final english = <String, String>{};
+  final punjabi = <String, String>{};
+  for (final row in rows) {
+    final text = _clean(row['text']);
+    if (text == null) continue;
+    final into = row['asset'] == kEnglishAsset ? english : punjabi;
+    into.putIfAbsent(row['line'] as String, () => text);
+  }
+  return (english: english, punjabi: punjabi);
+}
+
+/// [line] as the mirror and assets/data/barah_maha.json write it.
+Map<String, Object?> lineJson(
+  ShabadLine line,
+  Map<String, String> english,
+  Map<String, String> punjabi,
+) {
+  final marked = splitVishraam(line.text);
+  return {
+    'id': line.id,
+    'ang': line.page,
+    'gurmukhi': marked.text,
+    if (marked.vishraam.isNotEmpty)
+      'vishraam': [for (final v in marked.vishraam) v.toJson()],
+    if (english[line.id] != null) 'english': english[line.id],
+    if (punjabi[line.id] != null) 'punjabi': punjabi[line.id],
+  };
 }
 
 /// A Shabad OS id: letters and digits only, so that it is safe in a query.

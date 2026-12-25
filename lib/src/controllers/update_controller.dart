@@ -30,10 +30,24 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// 10.0.2.2 is the host machine as seen from the Android emulator. Testing
 /// that way also needs the emulator loopback permitted in
 /// network_security_config.xml, which it is not by default and should not be.
+///
+/// The apps read it from the Firebase address, not from darbar.live. A domain
+/// can lapse, and darbar.live did in December 2026: every update check failed,
+/// and a stranger who registers a lapsed domain could answer it with a
+/// `minBuild` that holds the app behind the update sheet. The Firebase address
+/// belongs to the project, and it serves the same file.
 const kReleaseManifestUrl = String.fromEnvironment(
   'RELEASE_MANIFEST_URL',
-  defaultValue: 'https://darbar.live/release.json',
+  defaultValue: 'https://live-darbar-a29ee.web.app/release.json',
 );
+
+/// Where this build reads the manifest: [kReleaseManifestUrl] in the apps. The
+/// web reads it from the site that served the page ([base]), because Firebase
+/// Hosting sends no CORS header and a browser refuses the other address.
+Uri releaseManifestUri({required bool isWeb, required Uri base}) =>
+    isWeb && !const bool.hasEnvironment('RELEASE_MANIFEST_URL')
+        ? base.resolve('/release.json')
+        : Uri.parse(kReleaseManifestUrl);
 
 /// The release manifest, read once per launch and shared by everything that
 /// needs it: the update offer, the forced update and the maintenance banner.
@@ -46,7 +60,7 @@ final releaseManifestProvider = FutureProvider<Map<String, dynamic>?>((
 ) async {
   try {
     final response = await http
-        .get(Uri.parse(kReleaseManifestUrl))
+        .get(releaseManifestUri(isWeb: kIsWeb || kIsWasm, base: Uri.base))
         .timeout(UpdateController._timeout);
     if (response.statusCode != 200) return null;
     final decoded = jsonDecode(response.body);
@@ -56,6 +70,18 @@ final releaseManifestProvider = FutureProvider<Map<String, dynamic>?>((
     return null;
   }
 });
+
+/// The build number of this install, or null when the platform gives none.
+final currentBuildProvider = FutureProvider<int?>((ref) async {
+  final info = await PackageInfo.fromPlatform();
+  return int.tryParse(info.buildNumber);
+});
+
+/// A check the listener asked for could not say whether a newer version
+/// exists: the phone is offline, or the release file cannot be read.
+class UpdateCheckFailed implements Exception {
+  const UpdateCheckFailed();
+}
 
 /// Offers a made-up newer build, so a demo can show the update sheet with no
 /// release: `--dart-define=DEMO_OFFER_UPDATE=true`. Release builds ignore it.
@@ -135,9 +161,28 @@ class UpdateController extends AsyncNotifier<AppUpdate?> {
         notesPa: const ['ਡੈਮੋ: ਨਵਾਂ ਵਰਜਨ ਉਪਲਬਧ ਹੈ।'],
       );
 
+  /// Looks for a newer version now, because the listener asked.
+  ///
+  /// It reads the release file again, not the copy read at launch, and it
+  /// ignores a release declined before: the listener asked. Returns the newer
+  /// release, or null when this install is the newest. Throws
+  /// [UpdateCheckFailed] when it cannot tell.
+  Future<AppUpdate?> checkNow() async {
+    final build = await ref.read(currentBuildProvider.future);
+    final manifest = await ref.refresh(releaseManifestProvider.future);
+    if (build == null || manifest == null) throw const UpdateCheckFailed();
+    if (!kReleaseMode && kDemoOfferUpdate) return _demoUpdate(build);
+    final newest = AppUpdate.newestBuild(manifest);
+    if (newest == null) throw const UpdateCheckFailed();
+    return AppUpdate.fromManifest(manifest, currentBuild: build);
+  }
+
   /// Remember that this release was declined, and stop offering it.
-  Future<void> dismiss() async {
-    final update = state.value;
+  ///
+  /// [shown] is the release the sheet showed. A sheet opened by [checkNow]
+  /// must pass it: that release is not in the state.
+  Future<void> dismiss({AppUpdate? shown}) async {
+    final update = shown ?? state.value;
     state = const AsyncValue.data(null);
     if (update == null) return;
     final prefs = await SharedPreferences.getInstance();

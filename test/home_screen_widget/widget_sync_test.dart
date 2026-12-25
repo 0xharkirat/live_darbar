@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:live_darbar/src/controllers/hukamnama_controller.dart';
 import 'package:live_darbar/src/controllers/locale_controller.dart';
+import 'package:live_darbar/src/controllers/reader_pauses_controller.dart';
 import 'package:live_darbar/src/controllers/sikh_date_controller.dart';
 import 'package:live_darbar/src/core/clock.dart';
 import 'package:live_darbar/src/home_screen_widget/widget_data.dart';
@@ -12,6 +13,7 @@ import 'package:live_darbar/src/home_screen_widget/widget_publisher.dart';
 import 'package:live_darbar/src/home_screen_widget/widget_sync.dart';
 import 'package:live_darbar/src/models/hukamnama.dart';
 import 'package:live_darbar/src/models/sikh_date.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _Recorder implements WidgetPublisher {
   final List<Map<String, String>> writes = [];
@@ -77,6 +79,7 @@ void main() {
   setUp(() {
     now = DateTime.utc(2026, 11, 2, 4, 30);
     recorder = _Recorder();
+    SharedPreferences.setMockInitialValues({});
   });
 
   ProviderContainer launch({
@@ -102,6 +105,21 @@ void main() {
     // Let the providers load, then the timers and the write run.
     await Future<void>.delayed(const Duration(milliseconds: 50));
   }
+
+  /// Waits until [done] holds, for up to 10 seconds. A fixed wait failed
+  /// once on a loaded Mac (7 November 2026): the write came after it.
+  Future<void> until(bool Function() done) async {
+    final end = DateTime.now().add(const Duration(seconds: 10));
+    while (!done() && DateTime.now().isBefore(end)) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+  }
+
+  String? firstDate() => recorder.writes.isEmpty
+      ? null
+      : (jsonDecode(recorder.writes.last[WidgetKeys.dates]!) as Map)
+          .keys
+          .first as String;
 
   test('writes the date and the Rahao line once the Hukamnama has loaded',
       () async {
@@ -163,6 +181,31 @@ void main() {
     );
   });
 
+  // The widget colours the pauses unless the reader's switch is off.
+  test('tells the widget when the pause colours are turned off and on',
+      () async {
+    final container = launch();
+    await settled();
+    expect(recorder.writes.last['ld_pause_colours'], 'on');
+
+    await container.read(readerPausesProvider.notifier).set(false);
+    await until(() => recorder.writes.last['ld_pause_colours'] == 'off');
+    expect(recorder.writes.last['ld_pause_colours'], 'off');
+
+    await container.read(readerPausesProvider.notifier).set(true);
+    await until(() => recorder.writes.last['ld_pause_colours'] == 'on');
+    expect(recorder.writes.last['ld_pause_colours'], 'on');
+  });
+
+  test('keeps a saved "off" from the start', () async {
+    SharedPreferences.setMockInitialValues({'reader_pauses': false});
+    launch(settle: const Duration(milliseconds: 80));
+    await until(() => recorder.writes.isNotEmpty);
+    await settled();
+
+    expect(recorder.writes.last['ld_pause_colours'], 'off');
+  });
+
   test('joins a burst of changes into one write', () async {
     final container = launch(settle: const Duration(milliseconds: 80));
     final text = container.read(hukamnamaProvider.notifier) as _Text;
@@ -204,7 +247,7 @@ void main() {
     // here the test does what the timer does.
     now = DateTime.utc(2026, 11, 2, 18, 40);
     container.invalidate(sikhDateProvider);
-    await settled();
+    await until(() => firstDate() == '2026-11-03');
 
     final dates =
         jsonDecode(recorder.writes.last[WidgetKeys.dates]!) as Map;

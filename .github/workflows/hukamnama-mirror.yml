@@ -9,9 +9,11 @@ name: Hukamnama mirror
 #
 # The lines: once for each day, tool/hukamnama_mirror.dart downloads the pinned
 # Shabad OS release (152 MB, SHA-256 checked, see tool/shabad_os.dart) and finds
-# the day's shabad in it. A run that finds the day already done does not
-# download anything, so there is no cache step. A day that cannot be matched
-# with high confidence is published with no lines.
+# the day's shabad in it. A run that finds the days already done does not
+# download anything, so there is no cache step. After the matching rules
+# change, the next runs also bring the kept older days up to date, a few at a
+# time, and do not ask SGPC for them. A day that cannot be matched with high
+# confidence is published with no lines.
 #
 # The branch is an orphan. It holds only `hukamnama/` and a README, and this
 # job creates it on the first run.

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:live_darbar/src/core/motion.dart';
 import 'package:live_darbar/src/core/palette.dart';
@@ -42,7 +43,108 @@ Color? _fill(WidgetTester tester) {
   return (box.decoration as ShapeDecoration).color;
 }
 
+/// Whether the keyboard focus ring is drawn.
+bool _ring(WidgetTester tester) => tester
+    .widgetList<CustomPaint>(find.descendant(
+      of: find.byType(Pressable),
+      matching: find.byType(CustomPaint),
+    ))
+    .any((p) => p.foregroundPainter != null);
+
 void main() {
+  group('a keyboard', () {
+    testWidgets('Tab shows the ring, and Enter and Space tap', (tester) async {
+      var taps = 0;
+      await _pump(tester, onTap: () => taps++);
+      expect(_ring(tester), isFalse);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(_ring(tester), isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      expect(taps, 2);
+    });
+
+    testWidgets('only the target with the focus shows the ring, not the one '
+        'around it', (tester) async {
+      const outer = Key('outer');
+      const inner = Key('inner');
+      await tester.pumpWidget(MaterialApp(
+        home: Center(
+          child: Pressable(
+            key: outer,
+            onTap: () {},
+            child: SizedBox(
+              width: 200,
+              height: 100,
+              child: Center(
+                child: Pressable(
+                  key: inner,
+                  onTap: () {},
+                  child: const SizedBox(width: 48, height: 48),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ));
+      // The first CustomPaint inside each target is its own.
+      bool ring(Key key) =>
+          tester
+              .widgetList<CustomPaint>(find.descendant(
+                of: find.byKey(key),
+                matching: find.byType(CustomPaint),
+              ))
+              .first
+              .foregroundPainter !=
+          null;
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect((ring(outer), ring(inner)), (true, false));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect((ring(outer), ring(inner)), (false, true));
+    });
+
+    testWidgets('a touch taps once and shows no ring', (tester) async {
+      var taps = 0;
+      await _pump(tester, onTap: () => taps++);
+
+      await tester.tap(find.byKey(_target));
+      await tester.pumpAndSettle();
+
+      expect(taps, 1);
+      expect(_ring(tester), isFalse);
+    });
+
+    testWidgets('Tab passes over a button that is off', (tester) async {
+      var taps = 0;
+      await tester.pumpWidget(MaterialApp(
+        home: Column(
+          children: [
+            const Pressable(
+              onTap: null,
+              child: SizedBox(width: 80, height: 48),
+            ),
+            Pressable(
+              onTap: () => taps++,
+              child: const SizedBox(width: 80, height: 48),
+            ),
+          ],
+        ),
+      ));
+      // A button that is off draws no ring even with the focus, so the proof
+      // is where 1 Tab lands: Enter must reach the button after it.
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(taps, 1);
+    });
+  });
+
   group('PressFill', () {
     testWidgets('is the idle colour until the finger lands', (tester) async {
       await _pump(tester);

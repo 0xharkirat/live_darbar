@@ -14,7 +14,7 @@ String readerNumber(int n, {required bool punjabi}) =>
     punjabi ? toGurmukhiNumerals(n) : '$n';
 
 /// [date] as day and month, for example "2 November" or "੨ ਨਵੰਬਰ", with the
-/// weekday in front when [weekday] is true.
+/// weekday in front when [weekday] is true and the year after when [year] is.
 ///
 /// `package:intl` writes the Punjabi day in Latin digits, so it supplies only
 /// the month and the weekday names. The day comes from [readerNumber].
@@ -22,10 +22,12 @@ String readerDate(
   DateTime date, {
   required bool punjabi,
   bool weekday = false,
+  bool year = false,
 }) {
   final locale = punjabi ? 'pa' : 'en';
   final dayAndMonth =
-      '${readerNumber(date.day, punjabi: punjabi)} ${DateFormat('MMMM', locale).format(date)}';
+      '${readerNumber(date.day, punjabi: punjabi)} ${DateFormat('MMMM', locale).format(date)}'
+      '${year ? ' ${readerNumber(date.year, punjabi: punjabi)}' : ''}';
   return weekday
       ? '${DateFormat('EEEE', locale).format(date)}, $dayAndMonth'
       : dayAndMonth;

@@ -6,10 +6,13 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.os.Build
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.util.Log
+import android.util.SizeF
+import android.view.View
 import android.widget.RemoteViews
 import com.hsi.harki.live_darbar.MainActivity
 import com.hsi.harki.live_darbar.R
@@ -29,9 +32,12 @@ import com.hsi.harki.live_darbar.R
  *
  * ## Size
  *
- * The widget has one layout. It is always 4 cells wide, and resizes in
- * height only (res/xml/live_darbar_widget_info.xml). At 3 cells the button
+ * The widget has one design, in 2 spacings (widget_medium.xml and
+ * widget_tight.xml). It is always 4 cells wide, and resizes in height only (res/xml/live_darbar_widget_info.xml). At 3 cells the button
  * names are cut, and at 2 there is no room for the Rahao line.
+ *
+ * It goes on the home screen 1 row high. The layout shows less when the
+ * widget is short: [WidgetForm] says what each height shows.
  *
  * ## Taps
  *
@@ -51,6 +57,8 @@ internal object WidgetRenderer {
     private val FOREGROUND = Color.parseColor("#F5F1EB")
     private val GOLD = Color.parseColor("#E8B04B")
     private val MUTED = Color.parseColor("#ADA398")
+    private val PAUSE_SHORT = Color.parseColor("#8FCB9B")
+    private val PAUSE_LONG = Color.parseColor("#F08A5D")
 
     /** Draws every widget of ours that is on a home screen. */
     fun updateAll(context: Context) {
@@ -63,7 +71,7 @@ internal object WidgetRenderer {
 
     fun update(context: Context, manager: AppWidgetManager, appWidgetId: Int) {
         try {
-            manager.updateAppWidget(appWidgetId, build(context))
+            manager.updateAppWidget(appWidgetId, build(context, manager, appWidgetId))
         } catch (e: Exception) {
             // A widget that fails to draw keeps what it showed. It must never
             // take the app's process down with it.
@@ -71,16 +79,56 @@ internal object WidgetRenderer {
         }
     }
 
-    private fun build(context: Context): RemoteViews {
+    private fun build(context: Context, manager: AppWidgetManager, appWidgetId: Int): RemoteViews {
         val content = WidgetStore.read(context)
-        val views = RemoteViews(context.packageName, R.layout.widget_medium)
+        val fontScale = context.resources.configuration.fontScale
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Every form at once. The launcher shows the biggest one that
+            // fits, and picks again when the widget is resized, with no draw
+            // from us. Only the height matters: the widget is always 4 cells
+            // wide.
+            return RemoteViews(
+                WidgetForm.entries.associate {
+                    SizeF(0f, it.startsAtDp(fontScale)) to build(context, content, it)
+                }
+            )
+        }
+        // Before Android 12 the launcher only tells us the sizes. It picks
+        // one of the 2 pictures by the way the phone is held, with no draw
+        // from us.
+        val options = manager.getAppWidgetOptions(appWidgetId)
+        val (landscape, portrait) = WidgetForm.forSizes(
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0).toFloat(),
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0).toFloat(),
+            fontScale,
+        )
+        return RemoteViews(
+            build(context, content, landscape),
+            build(context, content, portrait),
+        )
+    }
+
+    private fun build(context: Context, content: WidgetContent, form: WidgetForm): RemoteViews {
+        // A layout for each spacing, so a widget that grows never keeps the
+        // tight spacing, and every Android version gets it.
+        val layout = if (form.tight) R.layout.widget_tight else R.layout.widget_medium
+        val views = RemoteViews(context.packageName, layout)
         val controls = WidgetPlayback.controlsFor(content.playback)
 
         views.setTextViewText(R.id.widget_heading, topLine(content))
-        views.setTextViewText(R.id.widget_line, content.line)
+        views.setViewVisibility(R.id.widget_heading, if (form.showsHeading) View.VISIBLE else View.GONE)
+        views.setTextViewText(R.id.widget_line, gurbani(content))
+        views.setInt(R.id.widget_line, "setMaxLines", form.lineMaxLines)
         // Gurbani is full strength. The empty state is a note to the
         // listener, so it is muted.
         views.setTextColor(R.id.widget_line, if (content.hasLine) FOREGROUND else MUTED)
+        // 1 line of the English meaning under the Gurbani, when there is one
+        // and the form has room for it.
+        views.setTextViewText(R.id.widget_meaning, content.meaning)
+        views.setViewVisibility(
+            R.id.widget_meaning,
+            if (form.showsMeaning && content.meaning.isNotEmpty()) View.VISIBLE else View.GONE,
+        )
 
         drawButton(
             context, views,
@@ -110,6 +158,26 @@ internal object WidgetRenderer {
         views.setContentDescription(R.id.widget_root, content.openLabel)
         views.setOnClickPendingIntent(R.id.widget_root, open(context, REQUEST_READER, WidgetActions.OPEN_HUKAMNAMA))
         return views
+    }
+
+    /**
+     * The line with the word before each pause in its colour, as in the
+     * reader: green before a short pause, kesri before a long one.
+     */
+    private fun gurbani(content: WidgetContent): CharSequence {
+        val ranges = WidgetPauses.ranges(content.line, content.pauses)
+        if (ranges.isEmpty()) return content.line
+        val text = SpannableStringBuilder(content.line)
+        for (range in ranges) {
+            val colour = if (range.kind == PauseKind.SHORT) PAUSE_SHORT else PAUSE_LONG
+            text.setSpan(
+                ForegroundColorSpan(colour),
+                range.start,
+                range.end,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
+        }
+        return text
     }
 
     /**

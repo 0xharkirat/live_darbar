@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:live_darbar/src/core/app_type.dart';
 import 'package:live_darbar/src/core/palette.dart';
@@ -33,6 +34,14 @@ abstract final class AppTheme {
       canvasColor: Palette.background,
       fontFamily: AppType.sans,
       fontFamilyFallback: AppType.sansFallback,
+      // Punjabi takes the `tall` styles. Material gives them letter spacing,
+      // which every text below a Scaffold inherits, and which pushes the
+      // Gurmukhi vowel signs off their letters. See [AppType.tracking].
+      typography: Typography.material2021(
+        platform: defaultTargetPlatform,
+        colorScheme: scheme,
+        tall: Typography.tall2021.apply(letterSpacingFactor: 0),
+      ),
       splashFactory: NoSplash.splashFactory,
       highlightColor: Colors.transparent,
       // iOS-style horizontal page transitions everywhere, with the edge swipe
@@ -82,12 +91,14 @@ abstract final class AppTheme {
   /// font. That resolves to San Francisco on Apple devices and to nothing
   /// anywhere else, where the web falls back to Roboto. The back label in the
   /// navigation bar is the one place the app shows it. Sizes, weights and
-  /// tracking stay Cupertino's, so only the face changes.
+  /// tracking stay Cupertino's, so only the face changes. Punjabi takes no
+  /// tracking (see [AppType.tracking]).
   static CupertinoTextThemeData get _cupertinoText {
     const base = CupertinoTextThemeData(primaryColor: Palette.gold);
     TextStyle sans(TextStyle style) => style.copyWith(
           fontFamily: AppType.sans,
           fontFamilyFallback: AppType.sansFallback,
+          letterSpacing: AppType.tracking ? null : 0,
         );
     return CupertinoTextThemeData(
       primaryColor: Palette.gold,

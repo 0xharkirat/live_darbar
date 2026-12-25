@@ -37,3 +37,32 @@ ReminderTime onListenersClock(
   final local = instant.add(offset(instant));
   return ReminderTime(local.hour, local.minute);
 }
+
+/// [time], a time on the listener's own clock, as the clock in Amritsar reads
+/// at that moment on the SGPC day [day].
+///
+/// The reverse of [onListenersClock]: 1:30 PM in Sydney in summer is 8:00 AM
+/// in Amritsar. The reminder sheet shows it under the wheel as the wheel turns.
+ReminderTime inAmritsar(
+  ReminderTime time,
+  DateTime day, {
+  LocalOffset offset = deviceOffset,
+}) {
+  DateTime there(int dayOfMonth) {
+    final wall = DateTime.utc(
+        day.year, day.month, dayOfMonth, time.hour, time.minute);
+    // The offset is the one in force at that moment, so it is read at the wall
+    // time moved back by a first guess of itself. Only the hour around a
+    // daylight saving change can tell the two reads apart.
+    final instant = wall.subtract(offset(wall.subtract(offset(wall))));
+    return instant.add(kIndiaOffset);
+  }
+
+  // [day] is the date in Amritsar. The listener's date at that moment can be
+  // the one before or after, with a different offset near a daylight saving
+  // change. The nearest date that falls on [day] there is the one.
+  final at = [day.day, day.day - 1, day.day + 1]
+      .map(there)
+      .firstWhere((t) => t.day == day.day, orElse: () => there(day.day));
+  return ReminderTime(at.hour, at.minute, zone: ReminderZone.amritsar);
+}
