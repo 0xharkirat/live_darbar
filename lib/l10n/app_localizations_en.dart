@@ -360,6 +360,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reader_meanings => 'Meanings';
 
   @override
+  String get reader_pauses => 'Pauses';
+
+  @override
+  String get reader_pauses_show => 'Colour the pauses';
+
+  @override
+  String get reader_pause_long => 'Long pause';
+
+  @override
+  String get reader_pause_short => 'Short pause';
+
+  @override
   String get open_on_sgpc => 'Read it on SGPC’s website';
 
   @override

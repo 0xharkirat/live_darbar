@@ -52,7 +52,7 @@ All tokens live in `lib/src/core/`.
 
 ### Haptics
 
-- A selection tick (`HapticFeedback.selectionClick`) marks a choice, on the frame the choice changes. The play button, the source switcher, the sound quality choices, the language switch, the reader's meaning toggle and its A- and A+ buttons have it.
+- A selection tick (`HapticFeedback.selectionClick`) marks a choice, on the frame the choice changes. The play button, the source switcher, the sound quality choices, the language switch, the reader's meaning toggle, its pause colour switch and its A- and A+ buttons have it.
 - A choice that is already made is quiet, and so is a button that is off. Opening a page, a sheet or a link is quiet.
 - `test/widgets/haptics_test.dart` pins the list. Add a control to it, or leave it quiet.
 
@@ -60,7 +60,7 @@ All tokens live in `lib/src/core/`.
 
 | Component | File | Rule |
 | --- | --- | --- |
-| `Pressable` | `views/widgets/pressable.dart` | Every tappable thing bigger than an icon. Sinks to 97% on touch-down, on a spring (`Motion.pressSpring`, back on `Motion.releaseSpring`) that starts from the current scale and speed, so a quick tap does not stutter. Small targets add a `PressFill`, and a row in a group takes scale 1 and the fill alone. Choices set `selected` for the screen reader. |
+| `Pressable` | `views/widgets/pressable.dart` | Every tappable thing bigger than an icon. Sinks to 97% on touch-down, on a spring (`Motion.pressSpring`, back on `Motion.releaseSpring`) that starts from the current scale and speed, so a quick tap does not stutter. Small targets add a `PressFill`, and a row in a group takes scale 1 and the fill alone. Choices set `selected` for the screen reader. A keyboard reaches it: Tab shows a 2 pt gold ring outside it, and Enter or Space taps it. Touch never shows the ring. |
 | `showAppSheet` | `views/widgets/app_sheet.dart` | Every small bottom sheet, through 1 route (`AppSheetRoute`). It moves on a spring, in on `Motion.sheet` and out on the faster `Motion.sheetExit`. A finger moves it 1:1 from anywhere on it. On release the sheet keeps the finger's speed: a flick down closes it, a flick up keeps it, and a slow drag closes it past halfway. Pulled up, it resists. A list in a sheet takes `appSheetScrollController(context)`, so a swipe down at the top of the list moves the sheet. Reduce Motion: the sheet stays put and fades, and a finger still moves it. A tap on the dimmed area closes it. |
 | `AppRoutes` | `views/app_router.dart` | Every pushed page, by name: `/hukamnama`, `/hukamnama/YYYY-MM-DD` (an earlier day), `/about`, `/history`. Push with `Navigator.pushNamed`, never with a bare route, so the web shows the page in the address bar. |
 | `FadePageRoute` | `views/widgets/fade_page_route.dart` | How a page arrives on the web: a fade, 180 ms in and 120 ms out. iOS and Android keep the Cupertino slide and swipe back. |

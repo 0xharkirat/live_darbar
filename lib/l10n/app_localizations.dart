@@ -749,6 +749,30 @@ abstract class AppLocalizations {
   /// **'Meanings'**
   String get reader_meanings;
 
+  /// Label before the switch and the key for the pause colours (vishraam) in the Hukamnama
+  ///
+  /// In en, this message translates to:
+  /// **'Pauses'**
+  String get reader_pauses;
+
+  /// Switch that colours the word before each pause in the Gurbani
+  ///
+  /// In en, this message translates to:
+  /// **'Colour the pauses'**
+  String get reader_pauses_show;
+
+  /// Key to the pause colours, drawn in the colour of a long pause
+  ///
+  /// In en, this message translates to:
+  /// **'Long pause'**
+  String get reader_pause_long;
+
+  /// Key to the pause colours, drawn in the colour of a short pause
+  ///
+  /// In en, this message translates to:
+  /// **'Short pause'**
+  String get reader_pause_short;
+
   /// Web only: link to SGPC's site, shown beside Retry when the Hukamnama text could not be loaded
   ///
   /// In en, this message translates to:

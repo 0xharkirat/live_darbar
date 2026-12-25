@@ -360,6 +360,18 @@ class AppLocalizationsPa extends AppLocalizations {
   String get reader_meanings => 'ਅਰਥ';
 
   @override
+  String get reader_pauses => 'ਵਿਸ਼ਰਾਮ';
+
+  @override
+  String get reader_pauses_show => 'ਵਿਸ਼ਰਾਮ ਰੰਗਾਂ ਵਿੱਚ ਦਿਖਾਓ';
+
+  @override
+  String get reader_pause_long => 'ਲੰਮਾ ਵਿਸ਼ਰਾਮ';
+
+  @override
+  String get reader_pause_short => 'ਛੋਟਾ ਵਿਸ਼ਰਾਮ';
+
+  @override
   String get open_on_sgpc => 'SGPC ਦੀ ਵੈੱਬਸਾਈਟ ਉੱਤੇ ਪੜ੍ਹੋ';
 
   @override

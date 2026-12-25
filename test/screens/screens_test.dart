@@ -307,6 +307,16 @@ void main() {
   }
 
   for (final locale in ['en', 'pa']) {
+    testWidgets('hukamnama reading options, $locale', (tester) async {
+      await _pump(tester, const HukamnamaScreen(), locale: locale);
+      await tester.tap(find.byKey(const ValueKey('reader-options')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await _shot(tester, 'hukamnama_options_$locale');
+    });
+  }
+
+  for (final locale in ['en', 'pa']) {
     testWidgets('hukamnama meaning, $locale', (tester) async {
       await _pump(tester, const HukamnamaScreen(), locale: locale);
       await tester.drag(

@@ -428,6 +428,29 @@ void main() {
         reason: 'the other words keep the text colour');
   });
 
+  testWidgets('Aa names the pause colours, and turns them off', (tester) async {
+    await pump(tester, _mirrorDay());
+    await openOptions(tester);
+    Color? keyColour(String name) =>
+        tester.widget<Text>(find.text(name)).style?.color;
+    expect(keyColour(en.reader_pause_long), Palette.pauseLong);
+    expect(keyColour(en.reader_pause_short), Palette.pauseShort);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('reader-pauses')));
+    await tester.tap(find.byKey(const ValueKey('reader-pauses')));
+    await tester.pumpAndSettle();
+    await closeOptions(tester);
+
+    // 1 span, in 1 colour.
+    final line = tester
+        .widgetList<SelectableText>(find.byType(SelectableText))
+        .singleWhere((t) =>
+            t.textSpan?.toPlainText() == 'ਹਰਿ ਬਿਨੁ ਰਹਿ ਨ ਸਕਉ ਇਕ ਰਾਤੀ ॥');
+    expect(line.textSpan!.children, isNull);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('reader_pauses'), isFalse);
+  });
+
   testWidgets('names who wrote the meanings and the pauses', (tester) async {
     await pump(tester, _mirrorDay());
     await scrollToEnd(tester);

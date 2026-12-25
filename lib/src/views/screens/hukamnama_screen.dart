@@ -12,6 +12,7 @@ import 'package:live_darbar/src/controllers/locale_controller.dart';
 import 'package:live_darbar/src/controllers/now_playing_controller.dart';
 import 'package:live_darbar/src/controllers/sangrand_controller.dart';
 import 'package:live_darbar/src/controllers/reader_meanings_controller.dart';
+import 'package:live_darbar/src/controllers/reader_pauses_controller.dart';
 import 'package:live_darbar/src/controllers/reader_scale_controller.dart';
 import 'package:live_darbar/src/controllers/sikh_date_controller.dart';
 import 'package:live_darbar/src/core/app_type.dart';
@@ -576,7 +577,7 @@ class _Column extends StatelessWidget {
   }
 }
 
-class _Line extends StatelessWidget {
+class _Line extends ConsumerWidget {
   const _Line({
     required this.line,
     required this.punjabi,
@@ -600,11 +601,13 @@ class _Line extends StatelessWidget {
   /// The line, with the word before each pause in its colour: kesri for a
   /// long pause, green for a short one, as Chet colours them. The colour tells
   /// a reader where to rest, and it breaks up the page.
-  TextSpan _gurmukhi(TextStyle style) {
-    if (line.vishraam.isEmpty) {
+  ///
+  /// With [pauses] off, the line is 1 colour.
+  TextSpan _gurmukhi(TextStyle style, {required bool pauses}) {
+    if (!pauses || line.vishraam.isEmpty) {
       return TextSpan(text: line.gurmukhi, style: style);
     }
-    final pauses = {for (final v in line.vishraam) v.after: v.weight};
+    final weights = {for (final v in line.vishraam) v.after: v.weight};
     final words = line.gurmukhi.split(RegExp(r'\s+'));
     return TextSpan(
       style: style,
@@ -613,7 +616,7 @@ class _Line extends StatelessWidget {
           if (i > 0) const TextSpan(text: ' '),
           TextSpan(
             text: word,
-            style: switch (pauses[i]) {
+            style: switch (weights[i]) {
               null => null,
               HukamnamaPause.light =>
                 const TextStyle(color: Palette.pauseShort),
@@ -628,7 +631,7 @@ class _Line extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     // Punjabi first, then English, each when chosen and when the line has it.
     final shown = [
       if (meanings.punjabi) line.punjabi,
@@ -647,6 +650,7 @@ class _Line extends StatelessWidget {
                     color: Palette.gold,
                   )
                 : AppType.gurbani.copyWith(fontSize: 22 * scale),
+            pauses: ref.watch(readerPausesProvider),
           ),
         ),
         if (roman != null) ...[
@@ -921,7 +925,7 @@ class _PdfLink extends StatelessWidget {
   }
 }
 
-/// The Aa button: the reading options, text size and meanings.
+/// The Aa button: the reading options, text size, meanings and pauses.
 class _ReadingButton extends StatelessWidget {
   const _ReadingButton({required this.meanings});
 
@@ -952,15 +956,16 @@ class _ReadingButton extends StatelessWidget {
   }
 }
 
-/// The reading options: text size, and which meanings show under each line.
+/// The reading options: text size, which meanings show under each line, and
+/// the pause colours with their key.
 ///
 /// The reader stays in view above the sheet, so each change shows at once on
 /// the text it changes.
 class _ReadingSheet extends ConsumerWidget {
   const _ReadingSheet({required this.meanings});
 
-  /// Whether to offer the meaning switches. A day with SGPC's text only has
-  /// no meanings under its lines.
+  /// Whether to offer the meaning and pause switches. A day with SGPC's text
+  /// only has no meanings under its lines and no pause marks.
   final bool meanings;
 
   static const _radius = 20.0;
@@ -970,6 +975,7 @@ class _ReadingSheet extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final chosen = ref.watch(readerMeaningsProvider);
     final controller = ref.read(readerMeaningsProvider.notifier);
+    final pauses = ref.watch(readerPausesProvider);
 
     Widget label(String text) => Padding(
           padding: const EdgeInsets.only(left: 4, bottom: 8),
@@ -986,10 +992,10 @@ class _ReadingSheet extends ConsumerWidget {
           child: Column(children: children),
         );
 
-    Widget meaning(String key, String name, bool on, ValueChanged<bool> set) =>
+    Widget option(String key, String name, bool on, ValueChanged<bool> set) =>
         MergeSemantics(
           child: GestureDetector(
-            key: ValueKey('reader-meaning-$key'),
+            key: ValueKey('reader-$key'),
             behavior: HitTestBehavior.opaque,
             onTap: () {
               HapticFeedback.selectionClick();
@@ -1022,10 +1028,38 @@ class _ReadingSheet extends ConsumerWidget {
           const SizedBox(height: 24),
           label(l10n.reader_meanings),
           group([
-            meaning('punjabi', 'ਪੰਜਾਬੀ', chosen.punjabi, controller.setPunjabi),
+            option('meaning-punjabi', 'ਪੰਜਾਬੀ', chosen.punjabi,
+                controller.setPunjabi),
             const Divider(height: 1, indent: 16, color: Palette.border),
-            meaning(
-                'english', 'English', chosen.english, controller.setEnglish),
+            option('meaning-english', 'English', chosen.english,
+                controller.setEnglish),
+          ]),
+          const SizedBox(height: 24),
+          label(l10n.reader_pauses),
+          group([
+            option('pauses', l10n.reader_pauses_show, pauses,
+                ref.read(readerPausesProvider.notifier).set),
+            const Divider(height: 1, indent: 16, color: Palette.border),
+            // The key. It stays with the colours off, so the sheet does not
+            // jump under the thumb.
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+              child: Wrap(
+                spacing: 20,
+                runSpacing: 6,
+                children: [
+                  Text(
+                    l10n.reader_pause_long,
+                    style: AppType.callout.copyWith(color: Palette.pauseLong),
+                  ),
+                  Text(
+                    l10n.reader_pause_short,
+                    style: AppType.callout.copyWith(color: Palette.pauseShort),
+                  ),
+                ],
+              ),
+            ),
           ]),
         ],
       ],

@@ -503,6 +503,22 @@
     "@reader_meanings": {
         "description": "Label before the 2 switches that show the Punjabi and the English meaning under each line of the Hukamnama"
     },
+    "reader_pauses": "Pauses",
+    "@reader_pauses": {
+        "description": "Label before the switch and the key for the pause colours (vishraam) in the Hukamnama"
+    },
+    "reader_pauses_show": "Colour the pauses",
+    "@reader_pauses_show": {
+        "description": "Switch that colours the word before each pause in the Gurbani"
+    },
+    "reader_pause_long": "Long pause",
+    "@reader_pause_long": {
+        "description": "Key to the pause colours, drawn in the colour of a long pause"
+    },
+    "reader_pause_short": "Short pause",
+    "@reader_pause_short": {
+        "description": "Key to the pause colours, drawn in the colour of a short pause"
+    },
     "open_on_sgpc": "Read it on SGPC’s website",
     "@open_on_sgpc": {
         "description": "Web only: link to SGPC's site, shown beside Retry when the Hukamnama text could not be loaded"
