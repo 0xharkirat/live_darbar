@@ -699,6 +699,23 @@ void main() {
       );
 
       fakeTimeTest(
+        'gives up on yesterday\'s line meanings too, and goes on asking for '
+        'today\'s text',
+        beforeDawn,
+        FakeSgpc({nov1})..mirrorLate.add(nov1),
+        (async, container, server) {
+          async.elapse(const Duration(hours: 3));
+          expect(server.mirrorLog, hasLength(1 + kHukamnamaLineRetries));
+          final asks = server.log.length;
+
+          async.elapse(step);
+          expect(server.log, hasLength(asks + 1), reason: 'today\'s only');
+          expect(server.log.last, '2026-11-02');
+          expect(shown(container)?.date, nov1);
+        },
+      );
+
+      fakeTimeTest(
         'asks again for the line meanings when the reader opens',
         morning,
         FakeSgpc({nov2})..mirrorLate.add(nov2),

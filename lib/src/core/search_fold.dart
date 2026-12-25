@@ -12,13 +12,13 @@
 ///
 /// - Case and diacritics go: "Bandī Chhoṛ" is "bandi chor".
 /// - An h after a consonant goes: "bandhi", "chhor", "singh", "sikh", "tegh",
-///   "bhai" are "bandi", "cor", "sing", "sik", "teg", "bai". An h after a vowel
+///   "bhai" are "bandi", "cur" (o is u, below), "sing", "sik", "teg", "bai". An h after a vowel
 ///   stays, because "sahib" and "saib" are not the same word.
 /// - v and w are b, z is j, f is p, q is k.
 /// - e is i and o is u, so "Fateh" is "Fatih" and "Gobind" is "Govind".
-/// - "au" is u: "Kaur", "Kour" and "Kor" are 1 word.
-/// - A y after a consonant goes ("Jyoti" is "Joti"). A y after a vowel is an i
-///   ("Bhay" is "Bhai").
+/// - "au" and "ao" are u: "Kaur", "Kour" and "Kor" are 1 word.
+/// - A y between a consonant and a vowel goes ("Jyoti" is "Joti"). Any other y
+///   after a letter is an i ("Bhay" is "Bhai").
 /// - A doubled letter is 1 letter. With the rule above this makes aa, ee, ii,
 ///   oo and uu the same as a, i, i, u and u. Digits are not collapsed.
 ///
@@ -42,14 +42,32 @@ library;
 ///
 /// A word ends at a space, a hyphen, a bracket, a full stop and any other mark.
 /// An apostrophe is inside its word. See the library notes for the folding.
-List<String> searchWords(String text) {
+List<String> searchWords(String text) =>
+    [for (final word in _split(text)) _foldWord(word)]
+      ..removeWhere((word) => word.isEmpty);
+
+/// For each word of [searchWords], the keys of every beginning of it as typed.
+///
+/// A beginning does not always fold to a beginning of the word's key: "Kaur"
+/// is "kur", but "Ka" is "ka". A search for a half-typed word needs these.
+List<Set<String>> searchPrefixes(String text) => [
+      for (final word in _split(text))
+        if (_foldWord(word).isNotEmpty)
+          {
+            for (var i = 1; i <= word.length; i++)
+              _foldWord(word.substring(0, i)),
+          }..remove(''),
+    ];
+
+/// The words of [text] with each character folded, before the rules that need
+/// the letters around a letter.
+List<String> _split(String text) {
   final words = <String>[];
   final word = StringBuffer();
 
   void flush() {
     if (word.isEmpty) return;
-    final folded = _foldWord(word.toString());
-    if (folded.isNotEmpty) words.add(folded);
+    words.add(word.toString());
     word.clear();
   }
 

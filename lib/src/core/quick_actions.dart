@@ -26,7 +26,8 @@ class QuickActionsWriter {
   List<ShortcutItem>? _latest;
   Future<void> _tail = Future<void>.value();
 
-  /// Completes when this update, or a newer one, has been written.
+  /// Completes when the write of this update, or of a newer one, has ended.
+  /// A write that failed is logged, not thrown.
   Future<void> update(List<ShortcutItem> items) {
     _latest = items;
     return _tail = _tail.then((_) => _flush());

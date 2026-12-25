@@ -22,10 +22,13 @@ class ReviewPlatform {
   /// The quiet, in-app rating sheet. The platform decides whether it really
   /// shows (Apple allows 3 a year, and Google has its own quota), and never
   /// says whether it did.
-  Future<bool> requestReview() async {
+  ///
+  /// The store takes a moment to say whether it can ask, so [stillWanted] is
+  /// read after that, just before the sheet.
+  Future<bool> requestReview({required bool Function() stillWanted}) async {
     try {
       final review = InAppReview.instance;
-      if (!await review.isAvailable()) return false;
+      if (!await review.isAvailable() || !stillWanted()) return false;
       await review.requestReview();
       return true;
     } catch (e) {
@@ -72,8 +75,9 @@ class ReviewPromptController extends Notifier<void> {
   /// before either has saved it.
   Future<void> _queue = Future.value();
 
-  /// Bumped by every player event, so a job can tell that something happened
-  /// since the pause that queued it.
+  /// Bumped by every player event that is not a pause, so a job can tell that
+  /// something happened since the pause that queued it. 1 tap on pause gives
+  /// the player more than 1 event.
   int _event = 0;
 
   /// Whether the pause that queued a job is still the latest thing that
@@ -82,18 +86,24 @@ class ReviewPromptController extends Notifier<void> {
       event == _event &&
       ref.mounted &&
       ref.read(appInForegroundProvider)() &&
-      !ref.read(nowPlayingProvider).isPlaying;
+      ref.read(nowPlayingProvider).action == PlayAction.play;
 
   @override
   void build() {
     // The web has no store sheet.
     if (ref.watch(isWebProvider)) return;
-    ref.listen<NowPlaying>(nowPlayingProvider, _onPlayer);
+    // At once too: sound can be playing before this is built (the widget).
+    ref.listen<NowPlaying>(
+      nowPlayingProvider,
+      _onPlayer,
+      fireImmediately: true,
+    );
   }
 
   void _onPlayer(NowPlaying? previous, NowPlaying next) {
     final now = ref.read(clockProvider)();
-    final event = ++_event;
+    if (next.action != PlayAction.play) _event++;
+    final event = _event;
     if (next.isPlaying) {
       _tracker.started(now);
       return;
@@ -144,7 +154,14 @@ class ReviewPromptController extends Notifier<void> {
         await prefs.remove(askedVersionKey);
         return;
       }
-      await ref.read(reviewPlatformProvider).requestReview();
+      var cameBack = false;
+      await ref.read(reviewPlatformProvider).requestReview(stillWanted: () {
+        final still = _stillPaused(event);
+        cameBack = !still;
+        return still;
+      });
+      // As above: the ask was not spent.
+      if (cameBack) await prefs.remove(askedVersionKey);
     } catch (e) {
       if (!kReleaseMode) debugPrint('[review] listen not saved: $e');
     }

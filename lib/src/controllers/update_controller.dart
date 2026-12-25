@@ -178,8 +178,11 @@ class UpdateController extends AsyncNotifier<AppUpdate?> {
   }
 
   /// Remember that this release was declined, and stop offering it.
-  Future<void> dismiss() async {
-    final update = state.value;
+  ///
+  /// [shown] is the release the sheet showed. A sheet opened by [checkNow]
+  /// must pass it: that release is not in the state.
+  Future<void> dismiss({AppUpdate? shown}) async {
+    final update = shown ?? state.value;
     state = const AsyncValue.data(null);
     if (update == null) return;
     final prefs = await SharedPreferences.getInstance();

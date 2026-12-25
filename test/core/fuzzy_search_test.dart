@@ -229,8 +229,12 @@ void main() {
         () {
       final index = names(['Dihara', 'Ghallughara', 'Gallughari']);
 
-      // "ghara": inside Ghallughara; 1 typo away from nothing else.
-      expect(index.search('ghara'), ['Ghallughara']);
+      // "ghara": a word of its own (Sri Gharana), then inside a word
+      // (Ghallughara), then a typo (Gora).
+      expect(
+        names(['Gora', 'Ghallughara', 'Sri Gharana']).search('ghara'),
+        ['Sri Gharana', 'Ghallughara', 'Gora'],
+      );
       // "gallughara": a whole word (Ghallughara), then a typo (Gallughari).
       expect(index.search('gallughara'), ['Ghallughara', 'Gallughari']);
     });
@@ -379,6 +383,10 @@ void main() {
         'first letters from the middle of a title are found, after the '
         'rest', () {
       expect(ids('ਛਦ'), contains(id(85)));
+      expect(
+        names(['ਬੰਦੀ ਛੋੜ ਦਿਵਸ', 'ਛਦ ਮੇਲਾ']).search('ਛਦ'),
+        ['ਛਦ ਮੇਲਾ', 'ਬੰਦੀ ਛੋੜ ਦਿਵਸ'],
+      );
     });
 
     test('only the first letter of each word counts', () {

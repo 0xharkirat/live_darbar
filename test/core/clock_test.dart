@@ -33,14 +33,26 @@ void main() {
       expect((there.day, there.hour, there.minute), (16, 0, 0));
     });
 
-    test('a time read in the phone\'s own zone gives the same wall clock', () {
-      final instant = DateTime.utc(2026, 11, 15, 14, 13);
-      final onThePhone =
-          DateTime.fromMillisecondsSinceEpoch(instant.millisecondsSinceEpoch);
-      expect(onThePhone.isUtc, isFalse);
-
-      final there = amritsarWallClock(onThePhone);
+    test('a time read in another zone gives the same wall clock', () {
+      // A fake zone, so the test can fail on a machine that is on UTC.
+      final there = amritsarWallClock(
+        _ElsewhereTime(DateTime.utc(2026, 11, 15, 14, 13)),
+      );
       expect((there.hour, there.minute), (19, 43));
     });
   });
+}
+
+/// A time on a clock 3 hours ahead of UTC.
+class _ElsewhereTime extends Fake implements DateTime {
+  _ElsewhereTime(this._instant);
+
+  final DateTime _instant;
+
+  @override
+  DateTime toUtc() => _instant;
+
+  @override
+  DateTime add(Duration duration) =>
+      _instant.add(const Duration(hours: 3)).add(duration);
 }

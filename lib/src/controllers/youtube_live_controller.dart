@@ -19,30 +19,46 @@ final youtubeLiveServiceProvider = Provider<YoutubeLiveService>((ref) {
   return service;
 });
 
-/// Whether the app is in front, or its state is not known yet (a test, or the
-/// web before the first event).
-bool _inFront() {
+/// Whether the app is on screen, or its state is not known yet (a test, or the
+/// web before the first event). `inactive` is on screen: a window without the
+/// focus, or one half of a split screen.
+bool _onScreen() {
   final state = WidgetsBinding.instance.lifecycleState;
-  return state == null || state == AppLifecycleState.resumed;
+  return state == null ||
+      state == AppLifecycleState.resumed ||
+      state == AppLifecycleState.inactive;
 }
 
-/// The latest published answer about SGPC's live streams, or null when there
-/// is none to use: the file is missing, the phone is offline, or the file is
-/// not the file. See [YoutubeLiveCheck] and [YoutubeLiveService.fetch].
+/// The last answer that could be read, kept over a failed ask.
+final _lastCheckProvider = Provider((ref) => _LastCheck());
+
+class _LastCheck {
+  YoutubeLiveCheck? value;
+}
+
+/// The latest published answer about SGPC's live streams, or null when none
+/// has been read: the file is missing, the phone is offline, or the file is
+/// not the file. See [YoutubeLiveCheck] and [YoutubeLiveService.fetch]. A
+/// failed ask keeps the answer before it, which counts only while it is fresh
+/// ([YoutubeLiveCheck.isFreshAt]).
 ///
 /// It asks when it is first read (Home shows the row), and again every
-/// [kYoutubeLiveCheckEvery] while the app is in front. A phone in the
-/// background asks nothing: a timer that comes due there does nothing. The
+/// [kYoutubeLiveCheckEvery] while the app is on screen. A phone in the
+/// background asks nothing: a turn that comes due there does nothing. The
 /// screen invalidates this provider on resume, which asks at once.
 ///
 /// While the next ask is on its way, the value is still the last answer, so
 /// the row does not flicker.
 final youtubeLiveCheckProvider = FutureProvider<YoutubeLiveCheck?>((ref) {
-  final next = Timer(kYoutubeLiveCheckEvery, () {
-    if (_inFront()) ref.invalidateSelf();
+  final next = Timer.periodic(kYoutubeLiveCheckEvery, (_) {
+    if (_onScreen()) ref.invalidateSelf();
   });
   ref.onDispose(next.cancel);
-  return ref.read(youtubeLiveServiceProvider).fetch();
+  final last = ref.read(_lastCheckProvider);
+  return ref
+      .read(youtubeLiveServiceProvider)
+      .fetch()
+      .then((check) => last.value = check ?? last.value);
 });
 
 /// The link the "Watch live on YouTube" row opens, or null when the row is

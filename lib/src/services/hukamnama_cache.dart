@@ -69,6 +69,55 @@ class HukamnamaCache {
     }
   }
 
+  /// Runs [action] while no other [locked] action runs, in this isolate or
+  /// another: the app and the widget's background refresh share these files.
+  ///
+  /// Best effort, as the rest of the cache: when the lock file cannot be made,
+  /// or stays taken, [action] runs without it.
+  Future<T> locked<T>(Future<T> Function() action) async {
+    File? lock;
+    try {
+      final dir = await _directory();
+      await dir.create(recursive: true);
+      final file = File('${dir.path}/${_prefix}write.lock');
+      for (var tries = 0; lock == null && tries < 100; tries++) {
+        try {
+          await file.create(exclusive: true);
+          lock = file;
+        } on FileSystemException {
+          await _waitFor(file);
+        }
+      }
+    } catch (e) {
+      _log('no lock: $e');
+    }
+    try {
+      return await action();
+    } finally {
+      try {
+        await lock?.delete();
+      } catch (e) {
+        _log('lock not released: $e');
+      }
+    }
+  }
+
+  /// Waits a moment for the holder of [lock]. A lock older than 10 seconds was
+  /// left by a process that died, and is removed.
+  Future<void> _waitFor(File lock) async {
+    try {
+      final age = DateTime.now().difference(await lock.lastModified());
+      if (age > const Duration(seconds: 10)) {
+        await lock.delete();
+        return;
+      }
+    } on FileSystemException {
+      // The holder released it just now.
+      return;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
+
   /// Stores [hukamnama] under its own date and drops older days.
   Future<void> write(Hukamnama hukamnama) async {
     try {
@@ -118,7 +167,13 @@ class HukamnamaCache {
           !name.endsWith('.tmp')) {
         continue;
       }
-      if ((await entity.lastModified()).isBefore(cutoff)) await entity.delete();
+      try {
+        if ((await entity.lastModified()).isBefore(cutoff)) {
+          await entity.delete();
+        }
+      } on FileSystemException {
+        // Another write renamed or swept it since it was listed.
+      }
     }
   }
 

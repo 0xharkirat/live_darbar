@@ -27,8 +27,8 @@ final hukamnamaCacheProvider = Provider<HukamnamaCache>((ref) {
 /// requests an hour.
 const kHukamnamaRetryInterval = Duration(minutes: 15);
 
-/// How many more times in a day the controller asks for today's line
-/// meanings, while it holds today's text without them.
+/// How many more times in a day the controller asks for line meanings, while
+/// the text it holds has none. The count starts again each time the app runs.
 ///
 /// The mirror adds the lines some minutes after SGPC posts: on 7 November
 /// 2026, an hour after. 8 asks, 15 minutes apart, wait about 2 hours. A day
@@ -73,14 +73,16 @@ const kHukamnamaLineRetries = 8;
 /// Today's text with no line meanings is asked for again the same way, at most
 /// [kHukamnamaLineRetries] times a day, and at once when the reader opens
 /// ([refreshForLines]). The mirror can copy the day after SGPC posts it.
+/// Yesterday's text with no line meanings, held while today's is not posted,
+/// has the same limit: after it, only today's is asked for.
 class HukamnamaController extends AsyncNotifier<Hukamnama> {
   Timer? _rollover;
   Timer? _retry;
 
-  /// The SGPC day that [_lineRetries] counts for.
-  DateTime? _lineRetriesDay;
+  /// The SGPC day, and the day of the text, that [_lineRetries] counts for.
+  (DateTime, DateTime)? _lineRetriesFor;
 
-  /// How many retries for line meanings ran on [_lineRetriesDay].
+  /// How many retries for line meanings ran for [_lineRetriesFor].
   int _lineRetries = 0;
 
   /// How many [refresh] calls are running. A retry that comes due while one is
@@ -152,7 +154,11 @@ class HukamnamaController extends AsyncNotifier<Hukamnama> {
       final fresh = await _load(_today(), have: shown);
       if (!ref.mounted) return;
       final current = state.value;
-      if (current != null && fresh.date.isBefore(current.date)) return;
+      if (current != null && fresh.date.isBefore(current.date)) {
+        // Dropped. With no other refresh running, the loading ends here.
+        if (_refreshing == 1) state = AsyncData(current);
+        return;
+      }
       state = AsyncData(fresh.keepingShabadOf(current));
     } catch (e, st) {
       if (ref.mounted && !state.hasValue) state = AsyncError(e, st);
@@ -201,14 +207,16 @@ class HukamnamaController extends AsyncNotifier<Hukamnama> {
     if (!ref.mounted) return;
 
     final today = _today();
-    final forLines = shown != null && shown.isFor(today);
+    final isToday = shown != null && shown.isFor(today);
+    if (isToday && shown.shabad != null) return;
+    final forLines = shown != null && shown.shabad == null;
     if (forLines) {
-      if (shown.shabad != null) return;
-      if (_lineRetriesDay != today) {
-        _lineRetriesDay = today;
+      if (_lineRetriesFor != (today, shown.date)) {
+        _lineRetriesFor = (today, shown.date);
         _lineRetries = 0;
       }
-      if (_lineRetries >= kHukamnamaLineRetries) return;
+      // An earlier day's text still waits for today's.
+      if (isToday && _lineRetries >= kHukamnamaLineRetries) return;
     }
 
     _retry = Timer(kHukamnamaRetryInterval, () {
@@ -226,6 +234,9 @@ class HukamnamaController extends AsyncNotifier<Hukamnama> {
         cache: ref.read(hukamnamaCacheProvider),
         today: today,
         have: have,
+        askForLines: have == null ||
+            _lineRetriesFor != (today, have.date) ||
+            _lineRetries <= kHukamnamaLineRetries,
       );
 }
 
@@ -251,12 +262,15 @@ final hukamnamaProvider = AsyncNotifierProvider<HukamnamaController, Hukamnama>(
 /// the stored text is today's, for the controller above and the home screen
 /// widget. A text that came without its line meanings, while the mirror should
 /// have them, is not kept either: the next opening asks again, so 1 slow answer
-/// does not hide them for the session. A failure is not kept, and nothing retries it behind the reader's
-/// back. The reader has a retry button, which invalidates this.
+/// does not hide them for the session. A failure is not kept, and nothing
+/// retries it behind the reader's back. The reader has a retry button, which
+/// invalidates this.
 final hukamnamaForDayProvider =
     FutureProvider.autoDispose.family<Hukamnama, DateTime>(
   (ref, day) async {
     final read = await ref.watch(hukamnamaServiceProvider).fetch(day);
+    // The reader can close while the answer is on its way.
+    if (!ref.mounted) return read;
     final today = sgpcDayOf(ref.read(clockProvider)());
     final mirrored = today.difference(day).inDays <= kHukamnamaWebArchiveDays;
     if (read.shabad != null || !mirrored) ref.keepAlive();

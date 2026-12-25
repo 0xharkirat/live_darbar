@@ -33,7 +33,7 @@ class ListenTracker {
   @visibleForTesting
   Duration get heard => _heard;
 
-  /// The last listen, or the one now playing, has reached [kMeaningfulListen].
+  /// The current listen had reached [kMeaningfulListen] at its last stop.
   bool get meaningful => _counted;
 
   /// Sound started at [now]. After a stop of [kListenGap] or more, this is a

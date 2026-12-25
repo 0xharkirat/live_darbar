@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:live_darbar/src/core/youtube_live.dart';
 import 'package:live_darbar/src/models/youtube_live_check.dart';
 
 /// Where the app reads which of SGPC's streams are live on YouTube: a file on
@@ -29,8 +30,8 @@ const kYoutubeLiveCheckUrl = String.fromEnvironment(
 /// The answer only refines a guess from the timetable (see
 /// `core/youtube_live.dart`), so a fault must never reach the screen.
 /// [fetch] never throws: an offline phone, a status other than 200, a request
-/// that takes longer than [timeout] and a body that is not the file all give
-/// null, which means "no answer".
+/// that takes longer than [timeout], a body that is not the file and a file
+/// about another channel all give null, which means "no answer".
 ///
 /// The request is a plain GET with no custom header, so a browser needs no
 /// preflight from `raw.githubusercontent.com`.
@@ -56,7 +57,12 @@ class YoutubeLiveService {
       if (response.statusCode != 200) return null;
       // The file is UTF-8 JSON. Decoding it here keeps a missing charset in
       // the headers from garbling a title.
-      return YoutubeLiveCheck.tryParse(utf8.decode(response.bodyBytes));
+      final check =
+          YoutubeLiveCheck.tryParse(utf8.decode(response.bodyBytes));
+      // Streams of another channel are never SGPC's.
+      final channel = check?.channelId;
+      if (channel != null && channel != kYoutubeChannelId) return null;
+      return check;
     } catch (e) {
       if (!kReleaseMode) debugPrint('[youtube] live file not read: $e');
       return null;

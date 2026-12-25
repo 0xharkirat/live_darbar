@@ -116,6 +116,28 @@ void main() {
           '9:00');
     });
 
+    test('reads the offset of the listener\'s own date, west of India', () {
+      // Vancouver's clocks go back on 1 November 2026. 20:00 there on 31
+      // October is 08:30 on 1 November in Amritsar.
+      final day = DateTime.utc(2026, 11, 1);
+      final there = amritsar(20, 0, day, 'America/Vancouver');
+      expect(clock(there), '8:30');
+      expect(
+        clock(onListenersClock(there, day,
+            offset: offsetOf('America/Vancouver'))),
+        '20:00',
+      );
+    });
+
+    test('reads the offset again at the moment itself', () {
+      // 17:00 on 3 October in Sydney is before the clocks go forward, though
+      // the same figures read as UTC come after.
+      expect(
+        clock(amritsar(17, 0, DateTime.utc(2026, 10, 3), 'Australia/Sydney')),
+        '12:30',
+      );
+    });
+
     test('is the same time in India', () {
       expect(clock(amritsar(6, 45, DateTime.utc(2026, 11, 6), 'Asia/Kolkata')),
           '6:45');

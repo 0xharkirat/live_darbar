@@ -545,6 +545,16 @@ void main() {
       expect(back.shabad!.heading, hasLength(2));
     });
 
+    test('a title row that cannot be read costs the title, not the lines', () {
+      for (final row in <Object>['text', <String, Object>{}]) {
+        final json = mirrorFixture();
+        (json['shabad'] as Map)['heading'] = [row];
+        final shabad = Hukamnama.fromSgpc(json).shabad!;
+        expect(shabad.heading, isEmpty);
+        expect(shabad.lines, isNotEmpty);
+      }
+    });
+
     test('reads a shabad with no title lines, as files before 7 November', () {
       final json = mirrorFixture();
       (json['shabad'] as Map).remove('heading');

@@ -57,6 +57,17 @@ void main() {
     expect(check.video!.videoId, 'AbCdEfGhIjK');
   });
 
+  test('a file about another channel is no answer', () async {
+    final service = serviceWith(
+      (_) async => http.Response(
+        _file.replaceFirst('UCYn6UEtQ771a_OWSiNBoG8w', 'UC-another'),
+        200,
+      ),
+    );
+
+    expect(await service.fetch(), isNull);
+  });
+
   test('reads the text as UTF-8, whatever the headers say', () async {
     final body = _file.replaceFirst('Official SGPC LIVE', 'ਸ੍ਰੀ ਦਰਬਾਰ ਸਾਹਿਬ');
     final service = serviceWith(

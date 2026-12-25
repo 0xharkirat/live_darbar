@@ -125,8 +125,8 @@ String? youtubeLiveLink(DateTime now, YoutubeLiveCheck? check) {
 /// The file comes from the network, so its link is not opened as it stands.
 /// It must start with [kYoutubeWatchPrefix], the 11 characters after that
 /// must be a video ID equal to the stream's `videoId`, and it may go on only
-/// with more query (`&...`). A link to another host, a longer ID or a
-/// fragment right after the ID fails. A stream is on, so the row stays and
+/// with more query (`&...`) that holds no second `v`. A link to another host,
+/// a longer ID or a fragment right after the ID fails. A stream is on, so the row stays and
 /// opens the channel's live page instead.
 String _streamLink(YoutubeStream stream) {
   final url = stream.url;
@@ -136,19 +136,24 @@ String _streamLink(YoutubeStream stream) {
   }
   final rest = url.substring(kYoutubeWatchPrefix.length);
   final matches = rest.startsWith(id) &&
-      (rest.length == id.length || rest[id.length] == '&');
+      (rest.length == id.length || rest[id.length] == '&') &&
+      Uri.tryParse(url)?.queryParametersAll['v']?.length == 1;
   return matches ? url : kYoutubeLiveUrl;
 }
 
 /// How long from [now] until [youtubeLiveLink] could next change its answer
-/// with no new [check]: the next timetable edge, or the moment a fresh
-/// [check] goes stale, whichever is first.
+/// with no new [check]: the next timetable edge, the moment a fresh [check]
+/// goes stale, or the moment one from ahead of the phone's clock becomes
+/// fresh, whichever is first.
 ///
 /// It is always more than zero. A timer set for this lets the row follow the
 /// clock, with no polling. A new [check] is a separate event: the poll of the
 /// published file.
 Duration untilYoutubeLinkChanges(DateTime now, YoutubeLiveCheck? check) {
   final edge = untilNextYoutubeChange(now);
-  final stale = check?.untilStale(now);
-  return stale != null && stale < edge ? stale : edge;
+  var next = edge;
+  for (final wait in [check?.untilStale(now), check?.untilFresh(now)]) {
+    if (wait != null && wait < next) next = wait;
+  }
+  return next;
 }

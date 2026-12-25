@@ -19,7 +19,7 @@ final barahMahaProvider = FutureProvider<BarahMaha?>((ref) async {
     // isolate, which costs more than this 95 KB file takes to decode.
     final bytes = await rootBundle.load(kBarahMahaAsset);
     return BarahMaha.fromJson(
-      jsonDecode(utf8.decode(bytes.buffer.asUint8List()))
+      jsonDecode(utf8.decode(Uint8List.sublistView(bytes)))
           as Map<String, dynamic>,
     );
   } catch (e) {
@@ -53,7 +53,8 @@ class Sangrand {
   /// Whether the day is Sangrand, the 1st of the Sikh month.
   bool get isSangrandDay => date.day == 1;
 
-  /// Whether today is the Sangrand. The day of [sangrandProvider] is today.
+  /// [isSangrandDay], for the Sangrand row. It means "today" only for
+  /// [sangrandProvider], whose day is today.
   bool get isToday => isSangrandDay;
 
   /// The Ang of the pauri.
@@ -64,8 +65,11 @@ class Sangrand {
 /// date or Barah Maha is not known. It changes with the month, at SGPC
 /// midnight, as the Sikh date does.
 final sangrandProvider = FutureProvider<Sangrand?>((ref) async {
-  final date = await ref.watch(sikhDateProvider.future);
-  final bani = await ref.watch(barahMahaProvider.future);
+  // Both watched before the first wait: a `ref` is not for use after one.
+  final dateRead = ref.watch(sikhDateProvider.future);
+  final baniRead = ref.watch(barahMahaProvider.future);
+  final date = await dateRead;
+  final bani = await baniRead;
   if (date == null || bani == null) return null;
   return _sangrandOf(date, bani);
 });
@@ -84,10 +88,12 @@ Sangrand _sangrandOf(SikhDate date, BarahMaha bani) => Sangrand(
 /// Null while the table or Barah Maha is not known, and for a day the table of
 /// month starts does not reach (see [SangrandTable.sikhDateFor]): the Sikh
 /// date of an old day is not guessed, so a Sangrand before it is not shown.
-final sangrandForDayProvider =
-    FutureProvider.family<Sangrand?, DateTime>((ref, day) async {
-  final table = await ref.watch(sangrandTableProvider.future);
-  final bani = await ref.watch(barahMahaProvider.future);
+final sangrandForDayProvider = FutureProvider.autoDispose
+    .family<Sangrand?, DateTime>((ref, day) async {
+  final tableRead = ref.watch(sangrandTableProvider.future);
+  final baniRead = ref.watch(barahMahaProvider.future);
+  final table = await tableRead;
+  final bani = await baniRead;
   final date = table?.sikhDateFor(day);
   if (date == null || bani == null) return null;
   return _sangrandOf(date, bani);

@@ -175,13 +175,19 @@ class YoutubeLiveCheck {
     return freshFor - age + const Duration(seconds: 1);
   }
 
+  /// How long from [now] until an answer from too far ahead of the phone's
+  /// clock is near enough to count ([clockSkew]), or null when it is not ahead
+  /// like that.
+  Duration? untilFresh(DateTime now) {
+    final wait = checkedAt.difference(now.toUtc()) - clockSkew;
+    return wait > Duration.zero ? wait : null;
+  }
+
   /// The stream a "Watch live" row should open: the kirtan video, else the
   /// katha video, else null. Audio and unknown kinds never count.
   YoutubeStream? get video {
-    for (final kind in const [
-      YoutubeStreamKind.kirtan,
-      YoutubeStreamKind.katha
-    ]) {
+    // In the order of the enum: the kirtan before the katha.
+    for (final kind in YoutubeStreamKind.values.where((k) => k.isVideo)) {
       for (final stream in live) {
         if (stream.kind == kind) return stream;
       }

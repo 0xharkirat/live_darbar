@@ -473,7 +473,20 @@ void main() {
       (json['hukamnama'] as Map<String, dynamic>)['date'] = '2026-11-01';
       final service = native(
         [],
-        fromMirror: () async => http.Response(jsonEncode(json), 200),
+        // As bytes: a String body with Gurmukhi and no charset throws.
+        fromMirror: () async =>
+            http.Response.bytes(utf8.encode(jsonEncode(json)), 200),
+      );
+      expect((await service.fetch(nov2)).shabad, isNull);
+    });
+
+    test('ignores a mirror file of the same day with other text', () async {
+      // SGPC corrected the day, and the mirror still holds the old text.
+      final corrected = recordedWith('ghukamnama', 'ਧਨਾਸਰੀ ਮਹਲਾ ੪ ॥');
+      final service = native(
+        [],
+        sgpc: () => http.Response.bytes(corrected, 200),
+        fromMirror: () async => http.Response.bytes(mirrorDay, 200),
       );
       expect((await service.fetch(nov2)).shabad, isNull);
     });

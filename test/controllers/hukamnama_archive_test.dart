@@ -42,13 +42,30 @@ class _Sgpc {
 
   final Set<DateTime> posted;
   bool offline = false;
+
+  /// Whether the mirror has 2 November, with its lines.
+  bool mirror = false;
   final List<String> asked = [];
 
   late final http.Client client = MockClient((request) async {
-    if (request.method == 'GET') return http.Response('404: Not Found', 404);
+    if (request.method == 'GET') {
+      return mirror
+          ? http.Response.bytes(
+              File('test/fixtures/mirror_hukamnama_2026_11_02.json')
+                  .readAsBytesSync(),
+              200,
+            )
+          : http.Response('404: Not Found', 404);
+    }
     final iso = request.bodyFields['selected_date']!;
     asked.add(iso);
     final day = DateTime.parse('${iso}T00:00:00Z');
+    if (mirror) {
+      return http.Response.bytes(
+        File('test/fixtures/sgpc_hukamnama_2026_11_02.json').readAsBytesSync(),
+        200,
+      );
+    }
     if (offline) throw const SocketException('Failed host lookup');
     return http.Response.bytes(
       posted.contains(day) ? _bodyFor(day) : _notPostedBody(day),
@@ -59,6 +76,7 @@ class _Sgpc {
 
 void main() {
   final nov1 = DateTime.utc(2026, 11, 1);
+  final nov2 = DateTime.utc(2026, 11, 2);
   final nov3 = DateTime.utc(2026, 11, 3);
 
   late Directory dir;
@@ -143,6 +161,8 @@ void main() {
       final first = container.listen(hukamnamaForDayProvider(nov1), (_, __) {});
       await container.read(hukamnamaForDayProvider(nov1).future);
       first.close();
+      // A turn, so a provider that is not kept is disposed.
+      await Future<void>.delayed(Duration.zero);
       // The reader was closed and is opened again on the same day.
       final again = container.listen(hukamnamaForDayProvider(nov1), (_, __) {});
       final h = await container.read(hukamnamaForDayProvider(nov1).future);
@@ -166,6 +186,22 @@ void main() {
       }
 
       expect(server.asked, hasLength(2));
+    });
+
+    test('a recent day that came with its lines is kept', () async {
+      now = DateTime.utc(2026, 11, 3, 6);
+      final server = _Sgpc({nov2})..mirror = true;
+      final container = launch(server);
+
+      for (var visit = 0; visit < 2; visit++) {
+        final sub = container.listen(hukamnamaForDayProvider(nov2), (_, __) {});
+        final h = await container.read(hukamnamaForDayProvider(nov2).future);
+        expect(h.shabad, isNotNull);
+        sub.close();
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      expect(server.asked, hasLength(1));
     });
 
     test('a day with no text is "not published", and says nothing more',

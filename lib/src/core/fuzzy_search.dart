@@ -10,7 +10,8 @@
 ///
 /// ## Which items fit
 ///
-/// Every word of the query has to fit a word of the name, in any order:
+/// Every word of the query has to fit a word of the name, in any order, and 2
+/// words of the query do not share a word of the name:
 ///
 /// - the same word, or a word that begins with it (a word still being typed);
 /// - a word 1 or 2 letters off, for a word of 4 or more letters (a typo). The
@@ -97,7 +98,8 @@ class _Entry<T> {
 
 /// One name of an item, folded.
 class _Name {
-  _Name._(this.words, this.compact, this.wordEnds, this.initials);
+  _Name._(
+      this.words, this.prefixes, this.compact, this.wordEnds, this.initials);
 
   static _Name? tryParse(String? text) {
     if (text == null) return null;
@@ -116,10 +118,14 @@ class _Name {
     for (final word in words) {
       if (isGurmukhiLetter(word.codeUnitAt(0))) initials.write(word[0]);
     }
-    return _Name._(words, words.join(), ends, initials.toString());
+    return _Name._(words, searchPrefixes(text), words.join(), ends,
+        initials.toString());
   }
 
   final List<String> words;
+
+  /// For each of [words], the keys of its beginnings as typed.
+  final List<Set<String>> prefixes;
 
   /// The words with no space between.
   final String compact;
@@ -191,34 +197,53 @@ class _Query {
     return best;
   }
 
+  /// The best way to give each word of the query its own word of [name], or
+  /// null when there is none. 2 words of the name can fit a word equally, and
+  /// which one is taken decides whether the next word stands beside it, so
+  /// every way is tried.
   _Rank? _rankWords(_Name name) {
-    var cost = 0.0;
-    var typo = false;
-    var breaks = 0;
-    var firstAt = 0;
-    int? previousAt;
-
+    if (words.length > name.words.length) return null;
+    // The words of the name that each word of the query fits.
+    final fits = <List<(int, _WordMatch)>>[];
     for (final (i, word) in words.indexed) {
-      _WordMatch? best;
-      var bestAt = 0;
-      for (final (j, candidate) in name.words.indexed) {
-        final match = _matchWord(word, candidate, last: i == words.length - 1);
-        if (match != null && (best == null || match.cost < best.cost)) {
-          best = match;
-          bestAt = j;
-        }
-      }
-      if (best == null) return null;
-      cost += best.cost;
-      typo |= best.typo;
-      if (previousAt == null) {
-        firstAt = bestAt;
-      } else if (bestAt != previousAt + 1) {
-        breaks++;
-      }
-      previousAt = bestAt;
+      final of = [
+        for (final (j, candidate) in name.words.indexed)
+          if (_matchWord(word, candidate, name.prefixes[j],
+                  last: i == words.length - 1)
+              case final match?)
+            (j, match),
+      ];
+      if (of.isEmpty) return null;
+      fits.add(of);
     }
-    return _Rank(typo ? _Step.typo : _Step.whole, cost, breaks, firstAt);
+
+    _Rank? best;
+    final used = <int>{};
+    void take(int i, _Rank so, int previousAt) {
+      // A rank only gets worse with more words, so a worse start is dropped.
+      if (best != null && so.compareTo(best!) >= 0) return;
+      if (i == fits.length) {
+        best = so;
+        return;
+      }
+      for (final (j, match) in fits[i]) {
+        if (!used.add(j)) continue;
+        take(
+          i + 1,
+          _Rank(
+            match.typo || so.step == _Step.typo ? _Step.typo : _Step.whole,
+            so.cost + match.cost,
+            so.breaks + (i > 0 && j != previousAt + 1 ? 1 : 0),
+            i == 0 ? j : so.firstAt,
+          ),
+          j,
+        );
+        used.remove(j);
+      }
+    }
+
+    take(0, const _Rank(_Step.whole, 0, 0, 0), 0);
+    return best;
   }
 }
 
@@ -277,10 +302,16 @@ int _allowedTypos(int length) {
 
 /// How [word] of the query fits [candidate] of the name, or null.
 ///
+/// [prefixes] are the keys of the beginnings of [candidate] as typed, and
 /// [last] is the word that is still being typed.
-_WordMatch? _matchWord(String word, String candidate, {required bool last}) {
+_WordMatch? _matchWord(
+  String word,
+  String candidate,
+  Set<String> prefixes, {
+  required bool last,
+}) {
   if (word == candidate) return const _WordMatch(0, typo: false);
-  if (candidate.startsWith(word)) {
+  if (candidate.startsWith(word) || prefixes.contains(word)) {
     return const _WordMatch(_prefixCost, typo: false);
   }
 

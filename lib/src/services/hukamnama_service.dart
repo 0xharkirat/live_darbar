@@ -104,8 +104,8 @@ const kHukamnamaMirrorUrl = String.fromEnvironment(
 /// SGPC's answer for a day has passed every check above, the apps also ask the
 /// mirror for that day's file and take its `shabad` and `lines`. This is extra:
 /// SGPC's text stays the day's text, and a mirror that has no file yet, fails,
-/// takes longer than [mirrorTimeout], or holds another day leaves [Hukamnama.shabad]
-/// null. The reader then shows SGPC's lines as before.
+/// takes longer than [mirrorTimeout], or holds another day or other text
+/// leaves [Hukamnama.shabad] null. The reader then shows SGPC's lines as before.
 class HukamnamaService {
   HukamnamaService({
     http.Client? client,
@@ -193,7 +193,12 @@ class HukamnamaService {
       final decoded = jsonDecode(utf8.decode(response.bodyBytes));
       if (decoded is! Map<String, dynamic>) return sgpc;
       final mirrored = Hukamnama.fromSgpc(decoded);
-      if (mirrored.date != sgpc.date) return sgpc;
+      // The same day is not enough: SGPC can correct a day's text after the
+      // mirror copied it, and the old lines must not replace the new ones.
+      if (mirrored.date != sgpc.date ||
+          !listEquals(mirrored.lines, sgpc.lines)) {
+        return sgpc;
+      }
       return sgpc.withShabad(mirrored.shabad);
     } catch (e) {
       if (!kReleaseMode) debugPrint('[hukamnama] no mirror lines: $e');

@@ -38,9 +38,10 @@ class ReaderMeaningsController extends Notifier<ReaderMeanings> {
   static const _punjabiKey = 'reader_meaning_punjabi';
   static const _englishKey = 'reader_meaning_english';
 
-  /// Set once the listener changes a meaning, so a slow read of the saved
-  /// choice does not undo the change.
-  bool _changed = false;
+  /// Set once the listener changes that meaning, so a slow read of the saved
+  /// choice does not undo the change. The other language still takes its own.
+  bool _punjabiSet = false;
+  bool _englishSet = false;
 
   @override
   ReaderMeanings build() {
@@ -50,23 +51,30 @@ class ReaderMeaningsController extends Notifier<ReaderMeanings> {
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    if (_changed || !ref.mounted) return;
+    if (!ref.mounted) return;
     state = ReaderMeanings(
-      punjabi: prefs.getBool(_punjabiKey) ?? true,
-      english: prefs.getBool(_englishKey) ?? true,
+      punjabi:
+          _punjabiSet ? state.punjabi : prefs.getBool(_punjabiKey) ?? true,
+      english:
+          _englishSet ? state.english : prefs.getBool(_englishKey) ?? true,
     );
   }
 
-  Future<void> setPunjabi(bool on) => _save(state.copyWith(punjabi: on));
+  Future<void> setPunjabi(bool on) {
+    _punjabiSet = true;
+    state = state.copyWith(punjabi: on);
+    return _save(_punjabiKey, on);
+  }
 
-  Future<void> setEnglish(bool on) => _save(state.copyWith(english: on));
+  Future<void> setEnglish(bool on) {
+    _englishSet = true;
+    state = state.copyWith(english: on);
+    return _save(_englishKey, on);
+  }
 
-  Future<void> _save(ReaderMeanings next) async {
-    _changed = true;
-    state = next;
+  Future<void> _save(String key, bool on) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_punjabiKey, next.punjabi);
-    await prefs.setBool(_englishKey, next.english);
+    await prefs.setBool(key, on);
   }
 }
 

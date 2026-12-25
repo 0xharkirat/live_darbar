@@ -82,8 +82,9 @@ void main() {
   group('a listener far from India', () {
     // Dart cannot build a DateTime in a zone of our choice, so each case is
     // the instant a clock in that zone shows, written in UTC. The comment says
-    // what that clock reads. A window that read the phone's own clock would
-    // get every one of these wrong.
+    // what that clock reads. Most cases would be wrong for a window that
+    // read the phone's own clock. Not all: 05:00 at home is inside a window
+    // too.
 
     test('in Sydney (UTC+11) sees 04:30 India time as 10:00 at home', () {
       // 10:00 in Sydney on 7 Nov is 23:00 UTC on 6 Nov: 04:30 at Amritsar.
@@ -374,6 +375,7 @@ void main() {
         'a different id in the link': withUrl(watch('ZzZzZzZzZzZ')),
         'a longer id in the link': withUrl('${watch(kirtanId)}x'),
         'a fragment straight after the id': withUrl('${watch(kirtanId)}#top'),
+        'a second video id': withUrl('${watch(kirtanId)}&v=ZzZzZzZzZzZ'),
         'no id in the link': withUrl('https://www.youtube.com/watch?v='),
         'a videoId that is too short':
             stream(YoutubeStreamKind.kirtan, 'AbCdEfGhIj'),
@@ -392,6 +394,15 @@ void main() {
     });
 
     group('untilYoutubeLinkChanges', () {
+      test('with an answer from ahead of the clock, it is when it counts', () {
+        final now = ist(6, 0);
+        final answer = made(now, [kirtan], ago: const Duration(minutes: -8));
+        final wait = untilYoutubeLinkChanges(now, answer);
+
+        expect(wait, const Duration(minutes: 3));
+        expect(answer.isFreshAt(now.add(wait)), isTrue);
+      });
+
       test('with no answer it is the timetable edge', () {
         final now = ist(8, 59, 30);
 

@@ -219,11 +219,16 @@ void main() {
         () async {
       final inProgress = File('${dir.path}/hukamnama_2026_11_03.json.tmp');
       await inProgress.writeAsString('{"being wri');
+      // The name that a write of this version gives its temp file.
+      final named =
+          File('${dir.path}/hukamnama_2026_11_03.json.1762390000-42.tmp');
+      await named.writeAsString('{"being wri');
 
       await cache.write(textFor(nov2));
 
       expect(filesOnDisk(), [
         'hukamnama_2026_11_02.json',
+        'hukamnama_2026_11_03.json.1762390000-42.tmp',
         'hukamnama_2026_11_03.json.tmp',
       ]);
     });
