@@ -173,9 +173,11 @@ The widget plays: a listener does not have to open the app.
 
 | Part | Rule |
 | --- | --- |
-| Size | 1 layout, 4 x 2 cells: the top line, the Rahao line, and 2 buttons side by side. It is always 4 cells wide, because at 3 the button names are cut and at 2 the Rahao line has no room. It resizes in height only, from 2 rows up. |
+| Size | Always 4 cells wide, because at 3 the button names are cut and at 2 the Rahao line has no room. It goes on 1 row high and resizes in height only. |
+| Layouts | 2 on Android: `widget_tight.xml` for a short widget, and `widget_medium.xml` with the full spacing from 160 dp. As the height drops, or the phone's text grows, the meaning goes first and then the top line. The Rahao line and the buttons always stay (`WidgetForm`). |
+| Pause colours | On, unless the listener turned them off in Aa. The app writes the choice as `ld_pause_colours`, and only the app does. |
 | Top line | 1 line says what the widget is: `Hukamnama · 2 Nov · Ang 668`. The title is gold, and the rest muted. The date is the day of the Rahao line, so an old text names its own day. With no text, it is today's date. It shrinks from 13 sp to 11 sp before it cuts the Ang. |
-| Line | The Rahao line in Gurmukhi, up to 2 lines. |
+| Line | The Rahao line in Gurmukhi, up to 2 lines, with 1 line of meaning under it. On iPhone a long line shrinks, to 12 pt at the least, before it is cut. |
 | Buttons | 2 buttons of the same size: `Hukamnama`, then `Live Kirtan` in gold. Each keeps its name in every state. Only the icon beside the name changes, so the listener always knows which button is which. |
 | Taps | The 2 buttons play with no screen. A tap anywhere else opens the Hukamnama reader. The widget has no way to open the player. Its notification does that. |
 | Targets | Each button is a 40 dp capsule in a 48 dp target, with a ripple that starts on touch-down. |
