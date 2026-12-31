@@ -7,21 +7,25 @@
 // channel's /live page, which can open the audio stream. Hark, 7 November
 // 2026: "a correct live stream link for video only, not audio only".
 //
-// How: the channel's streams page marks each live stream LIVE, and its /live
-// page names 1 of them. The tool opens each of those streams' own page and
-// believes it only when YouTube says, for that video, that it plays, that it
-// is SGPC's own channel, and that it is live now. The title says the kind:
-// "(Audio)" is audio only, "Katha" is the Hukamnama Katha, and the rest is
-// kirtan.
+// How: YouTube's own Data API. It gives the newest uploads of SGPC's channel,
+// a live stream included, then says for each one which channel it is on and if
+// it is live now. The title says the kind: "(Audio)" is audio only, "Katha" is
+// the Hukamnama Katha, and the rest is kirtan.
 //
-// It never writes "nothing is live" when it could not check: a page it cannot
-// read, or a stream YouTube will not show, is an error, and nothing is
-// written. The file then goes stale, and the app falls back to its
-// timetable (lib/src/core/youtube_live.dart).
+// It read the web pages of YouTube until December 2026. From GitHub's servers
+// that failed each time a stream was live: 17 of 17 runs, 26 to 31 December.
+//
+// A check costs 2 units of the API's 10,000 a day, so 288 checks cost 576.
+// The key is in YOUTUBE_API_KEY, a secret of the repository. It goes in a
+// header and never in an address, so no error message can show it.
+//
+// It never writes "nothing is live" when it could not check: an answer it
+// cannot read is an error, and nothing is written. The file then goes stale,
+// and the app falls back to its timetable (lib/src/core/youtube_live.dart).
 //
 // Run by .github/workflows/youtube-live.yml every 5 minutes:
 //
-//   dart tool/youtube_live_check.dart --out DIR
+//   YOUTUBE_API_KEY=... dart tool/youtube_live_check.dart --out DIR
 //
 // It writes DIR/live.json, and adds a line to DIR/events.jsonl each time a
 // stream starts or ends, so the record of what was live, and when, builds up.
@@ -41,16 +45,21 @@ import 'dart:io';
 /// Channels that copy it exist, so only this ID is believed.
 const kSgpcChannelId = 'UCYn6UEtQ771a_OWSiNBoG8w';
 
-/// The most streams whose own page is opened in 1 check.
-const kMaxChecks = 6;
+/// The playlist of all uploads of [kSgpcChannelId], newest first. YouTube names
+/// it with the channel's ID, with UU in place of UC.
+const kSgpcUploadsId = 'UUYn6UEtQ771a_OWSiNBoG8w';
+
+/// How many of the newest uploads 1 check looks at, the most that 1 request
+/// takes. SGPC adds about 7 a day, so this is about 7 days.
+const kUploads = 50;
 
 /// The most lines that events.jsonl keeps, about a year of starts and ends.
 /// The job clones the file every 5 minutes, so it must not grow for ever.
 const kMaxEventLines = 5000;
 
-/// How long 1 page may take. Every page of a check fits well inside the job's
+/// How long 1 answer may take. Both answers of a check fit well inside the job's
 /// time limit, so a stalled answer fails the step and not the whole job.
-const kPageTimeout = Duration(seconds: 20);
+const kAnswerTimeout = Duration(seconds: 20);
 
 /// How old the last good answer is before the owner is told.
 const kAlertAge = Duration(hours: 1);
@@ -83,109 +92,92 @@ StreamKind kindOf(String title) {
   return StreamKind.kirtan;
 }
 
-/// A page that is not what the tool expects. The run fails, and nothing is
+/// An answer that is not what the tool expects. The run fails, and nothing is
 /// written.
-class PageError implements Exception {
-  PageError(this.message);
+class AnswerError implements Exception {
+  AnswerError(this.message);
   final String message;
   @override
-  String toString() => 'PageError: $message';
+  String toString() => 'AnswerError: $message';
 }
 
 final _videoId = RegExp(r'^[A-Za-z0-9_-]{11}$');
 
-/// The JSON that a YouTube page sets in `var [name] = {...};`.
-Map<String, Object?> _pageJson(String html, String name) {
-  final start = RegExp('var $name = ').firstMatch(html);
-  if (start == null) throw PageError('The page has no $name.');
-  // The object ends at the `;` after its last brace. Decoding from the start
-  // and growing to each `};` finds it without a JSON scanner.
-  var end = html.indexOf('};', start.end);
-  while (end != -1) {
-    try {
-      return jsonDecode(html.substring(start.end, end + 1))
-          as Map<String, Object?>;
-    } on FormatException {
-      end = html.indexOf('};', end + 2);
-    }
+/// The `items` of an API answer.
+List<Object?> _items(String body, String what) {
+  final Object? json;
+  try {
+    json = jsonDecode(body);
+  } on FormatException {
+    throw AnswerError('The $what answer is not JSON.');
   }
-  throw PageError('The $name on the page does not end.');
+  final items = json is Map ? json['items'] : null;
+  if (items is! List) throw AnswerError('The $what answer has no items.');
+  return items;
 }
 
-/// The IDs of the streams that the channel's streams page marks LIVE, in
-/// page order.
+/// The IDs in an answer of `playlistItems.list`, newest first.
 ///
-/// Throws [PageError] when the page has no list of streams at all: then the
-/// page has changed, and "no live stream" would be a guess.
-List<String> liveIdsOnStreamsPage(String html) {
-  final data = _pageJson(html, 'ytInitialData');
-  final ids = <String>[];
-  var items = 0;
-  void walk(Object? node) {
-    if (node is Map) {
-      final lockup = node['lockupViewModel'];
-      final video = node['videoRenderer'];
-      final tile = lockup is Map ? lockup : video;
-      if (tile is Map) {
-        // A tile whose id cannot be read does not count, so a list of only
-        // such tiles is an error and not "nothing is live".
-        final id = tile[lockup is Map ? 'contentId' : 'videoId'];
-        if (id is String && _videoId.hasMatch(id)) {
-          items++;
-          if (_marksLive(tile) && !ids.contains(id)) ids.add(id);
-        }
-        return;
-      }
-      node.values.forEach(walk);
-    } else if (node is List) {
-      node.forEach(walk);
-    }
-  }
-
-  walk(data);
-  if (items == 0) throw PageError('The streams page lists no streams.');
+/// Throws [AnswerError] when it holds none, or when 1 cannot be read: the
+/// channel has thousands of uploads, so "nothing is live" would be a guess.
+List<String> uploadIds(String body) {
+  final ids = <String>[
+    for (final item in _items(body, 'uploads'))
+      if (item case {'contentDetails': {'videoId': final String id}}
+          when _videoId.hasMatch(id))
+        id
+      else
+        throw AnswerError('An upload in the answer has a new shape.'),
+  ];
+  if (ids.isEmpty) throw AnswerError('The uploads answer names no video.');
   return ids;
 }
 
-/// Whether a stream's tile carries the LIVE badge.
-bool _marksLive(Map<Object?, Object?> tile) {
-  var live = false;
-  void walk(Object? node) {
-    if (live) return;
-    if (node is Map) {
-      final style = node['badgeStyle'] ?? node['style'];
-      if (style is String && style.endsWith('_LIVE') ||
-          style == 'BADGE_STYLE_TYPE_LIVE_NOW') {
-        live = true;
-        return;
+/// The streams that are live now, from an answer of `videos.list`.
+///
+/// A video that is private or deleted is not in the answer. That is normal for
+/// 1 video, but an answer with none of them is an error.
+List<LiveStream> liveStreams(String body) {
+  final items = _items(body, 'videos');
+  if (items.isEmpty) throw AnswerError('The videos answer is empty.');
+  final live = <LiveStream>[];
+  for (final item in items) {
+    if (item
+        case {
+          'id': final String id,
+          'snippet': {
+            'channelId': final String channel,
+            'title': final String title,
+            'liveBroadcastContent': final String state,
+          },
+        } when _videoId.hasMatch(id)) {
+      // "none" is a recording or an ended stream, "upcoming" a scheduled one.
+      if (state != 'live') {
+        if (state == 'none' || state == 'upcoming') continue;
+        throw AnswerError('$id has an unknown live state.');
       }
-      node.values.forEach(walk);
-    } else if (node is List) {
-      node.forEach(walk);
+      final details = (item as Map)['liveStreamingDetails'];
+      // The state can lag behind the end of a stream.
+      if (details is Map && details['actualEndTime'] != null) continue;
+      if (channel != kSgpcChannelId) {
+        throw AnswerError('$id is on $channel, not SGPC.');
+      }
+      if (title.trim().isEmpty) throw AnswerError('$id has no title.');
+      final start = details is Map ? details['actualStartTime'] : null;
+      live.add(LiveStream(
+        videoId: id,
+        title: title.trim(),
+        kind: kindOf(title),
+        startedAt: start is String ? DateTime.tryParse(start)?.toUtc() : null,
+      ));
+    } else {
+      throw AnswerError('A video in the answer has a new shape.');
     }
   }
-
-  walk(tile);
   return live;
 }
 
-/// The video that the channel's /live page shows, from its canonical link,
-/// or null when it shows the channel instead.
-///
-/// Throws [PageError] for a page that is neither, such as a consent or robot
-/// page.
-String? idOnLivePage(String html) {
-  final canonical = RegExp(
-    r'<link rel="canonical" href="https://www\.youtube\.com/'
-    r'(?:watch\?v=([A-Za-z0-9_-]{11})"|channel/)',
-  ).firstMatch(html);
-  if (canonical == null) {
-    throw PageError('The /live page shows no video and no channel.');
-  }
-  return canonical.group(1);
-}
-
-/// A stream that its own page confirms is live on SGPC's channel.
+/// A stream that YouTube says is live on SGPC's channel.
 class LiveStream {
   LiveStream({
     required this.videoId,
@@ -208,49 +200,6 @@ class LiveStream {
         'url': url,
         if (startedAt != null) 'startedAt': _iso(startedAt!),
       };
-}
-
-/// What a stream's own page says about it: the stream when it is live on
-/// SGPC's channel now, or null when it is not live (any more).
-///
-/// Throws [PageError] when the page cannot say: YouTube did not show the
-/// video (a sign-in or robot check, for example), or the page is not about
-/// [videoId]. A stream on another channel is an error too, because the
-/// streams page of SGPC's channel named it.
-LiveStream? checkWatchPage(String html, String videoId) {
-  final player = _pageJson(html, 'ytInitialPlayerResponse');
-  final status = (player['playabilityStatus'] as Map?)?['status'];
-  final details = player['videoDetails'];
-  // A stream that is scheduled and has not started: /live can name one.
-  final waits = status == 'LIVE_STREAM_OFFLINE' &&
-      details is Map &&
-      details['isUpcoming'] == true;
-  if (status != 'OK' && !waits || details is! Map) {
-    throw PageError('YouTube did not show $videoId: status $status.');
-  }
-  if (details['videoId'] != videoId) {
-    throw PageError('The page for $videoId is about ${details['videoId']}.');
-  }
-  if (details['channelId'] != kSgpcChannelId) {
-    throw PageError('$videoId is on ${details['channelId']}, not SGPC.');
-  }
-  if (waits) return null;
-  final broadcast =
-      ((player['microformat'] as Map?)?['playerMicroformatRenderer']
-          as Map?)?['liveBroadcastDetails'] as Map?;
-  final live = details['isLive'] == true && broadcast?['isLiveNow'] != false;
-  if (!live) return null;
-  final title = details['title'];
-  if (title is! String || title.trim().isEmpty) {
-    throw PageError('$videoId has no title.');
-  }
-  final start = broadcast?['startTimestamp'];
-  return LiveStream(
-    videoId: videoId,
-    title: title.trim(),
-    kind: kindOf(title),
-    startedAt: start is String ? DateTime.tryParse(start)?.toUtc() : null,
-  );
 }
 
 /// live.json: when the check ran, and the live streams, kirtan first, then
@@ -366,27 +315,14 @@ Future<void> check({
   required Directory out,
   required DateTime now,
 }) async {
-  const channel = 'https://www.youtube.com/channel/$kSgpcChannelId';
-  final marked = liveIdsOnStreamsPage(await fetch('$channel/streams'));
-  // The /live page is a second opinion. When it shows a stream that the
-  // streams page did not mark, the badge has changed shape, and the page's
-  // own check below still decides. It goes first, so the limit keeps it.
-  final fromLive = idOnLivePage(await fetch('$channel/live'));
-  final ids = <String>{if (fromLive != null) fromLive, ...marked}.toList();
-  if (ids.length > kMaxChecks) {
-    stderr.writeln('Not checked: ${ids.skip(kMaxChecks).join(', ')}.');
-  }
-
-  final live = <LiveStream>[];
-  for (final id in ids.take(kMaxChecks)) {
-    final stream = checkWatchPage(
-      await fetch('https://www.youtube.com/watch?v=$id'),
-      id,
-    );
-    stdout.writeln(stream == null
-        ? '$id: not live'
-        : '$id: live, ${stream.kind.name}, "${stream.title}"');
-    if (stream != null) live.add(stream);
+  const api = 'https://www.googleapis.com/youtube/v3';
+  final ids = uploadIds(await fetch('$api/playlistItems?part=contentDetails'
+      '&playlistId=$kSgpcUploadsId&maxResults=$kUploads'));
+  final live = liveStreams(await fetch('$api/videos'
+      '?part=snippet,liveStreamingDetails&id=${ids.join(',')}'));
+  for (final stream in live) {
+    stdout.writeln(
+        '${stream.videoId}: live, ${stream.kind.name}, "${stream.title}"');
   }
 
   final file = File('${out.path}/live.json');
@@ -403,18 +339,29 @@ Future<void> check({
       '${lines.length} start or end events.');
 }
 
-Future<String> _get(HttpClient client, String url) async {
+/// The body of [url], asked with [key].
+Future<String> getAnswer(HttpClient client, String url, String key) async {
   final request = await client.getUrl(Uri.parse(url));
-  request.headers
-    ..set(HttpHeaders.acceptLanguageHeader, 'en')
-    // Declines YouTube's cookie banner, which some regions show first.
-    ..set(HttpHeaders.cookieHeader, 'SOCS=CAI');
+  request.headers.set('X-Goog-Api-Key', key);
   final response = await request.close();
   final body = await response.transform(utf8.decoder).join();
   if (response.statusCode != 200) {
-    throw PageError('$url answered ${response.statusCode}.');
+    throw AnswerError(
+        'YouTube answered ${response.statusCode}: ${apiMessage(body)}');
   }
   return body;
+}
+
+/// What YouTube says is wrong, on 1 line: a bad key, or no quota left.
+String apiMessage(String body) {
+  try {
+    if (jsonDecode(body) case {'error': {'message': final String message}}) {
+      return message.replaceAll(RegExp(r'\s+'), ' ');
+    }
+  } on FormatException {
+    // Not the API's own answer.
+  }
+  return 'no reason given.';
 }
 
 Future<void> main(List<String> args) async {
@@ -428,17 +375,20 @@ Future<void> main(List<String> args) async {
     exitCode = 64;
     return;
   }
-  final client = HttpClient()
-    ..userAgent = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 '
-        '(KHTML, like Gecko) Chrome/130.0 Safari/537.36'
-    ..connectionTimeout = kPageTimeout;
+  final key = (Platform.environment['YOUTUBE_API_KEY'] ?? '').trim();
+  if (key.isEmpty) {
+    stderr.writeln('YOUTUBE_API_KEY is not set.');
+    exitCode = 1;
+    return;
+  }
+  final client = HttpClient()..connectionTimeout = kAnswerTimeout;
   try {
     await check(
-      fetch: (url) => _get(client, url).timeout(kPageTimeout),
+      fetch: (url) => getAnswer(client, url, key).timeout(kAnswerTimeout),
       out: Directory(args[1]),
       now: DateTime.now().toUtc(),
     );
-  } on PageError catch (e) {
+  } on AnswerError catch (e) {
     stderr.writeln(e.message);
     exitCode = 1;
   } on TimeoutException {

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -6,12 +7,35 @@ import '../../tool/youtube_live_check.dart';
 
 /// The check that tells the app which of SGPC's YouTube streams are live.
 ///
-/// The fixtures in test/fixtures/youtube are real pages from 7 November 2026,
-/// 16:20 India time, cut down to the parts the check reads, with their real
-/// shapes. Then the audio stream was live, and the midday kirtan had ended.
+/// The fixtures in test/fixtures/youtube are real answers of the YouTube Data
+/// API from 31 December 2026, 11:50 India time, with the first 5 videos and the
+/// fields that the check reads. Then only the audio stream was live.
 void main() {
-  String page(String name) =>
-      File('test/fixtures/youtube/$name.html').readAsStringSync();
+  Map<String, Object?> video(
+    String id, {
+    String state = 'none',
+    String title = 'Official SGPC LIVE (Audio) | Gurbani Kirtan',
+    String channel = kSgpcChannelId,
+    String? start,
+  }) =>
+      {
+        'id': id,
+        'snippet': {
+          'channelId': channel,
+          'title': title,
+          'liveBroadcastContent': state,
+        },
+        if (start != null) 'liveStreamingDetails': {'actualStartTime': start},
+      };
+  String videos(List<Object?> items) => jsonEncode({'items': items});
+  String uploads(List<String> ids) => jsonEncode({
+        'items': [
+          for (final id in ids)
+            {
+              'contentDetails': {'videoId': id},
+            },
+        ],
+      });
 
   group('kindOf', () {
     test('reads the kind from SGPC\'s titles', () {
@@ -37,48 +61,137 @@ void main() {
     });
   });
 
-  group('the streams page', () {
-    test('gives the streams it marks LIVE, and no ended one', () {
-      expect(liveIdsOnStreamsPage(page('streams_page')), ['7M4WO8CokSA']);
+  group('the uploads', () {
+    test('are of SGPC\'s own channel', () {
+      expect(kSgpcUploadsId, kSgpcChannelId.replaceFirst('UC', 'UU'));
     });
 
-    test('is an error when it lists no streams, not "nothing is live"', () {
+    test('give their IDs in order', () {
+      expect(uploadIds(uploads(['7M4WO8CokSA', 'WIfllmGspFM'])),
+          ['7M4WO8CokSA', 'WIfllmGspFM']);
+    });
+
+    test('are an error when none can be read, not "nothing is live"', () {
+      for (final body in [
+        '<html>',
+        '[]',
+        '{}',
+        '{"items": []}',
+        '{"items": [{"id": 1}]}'
+      ]) {
+        expect(() => uploadIds(body), throwsA(isA<AnswerError>()),
+            reason: body);
+      }
+    });
+  });
+
+  group('the videos', () {
+    test('give the live streams, and no ended or scheduled one', () {
+      final live = liveStreams(videos([
+        video('7M4WO8CokSA', state: 'live', start: '2026-11-07T08:58:59Z'),
+        video('WIfllmGspFM'),
+        video('CCCCCCCCCCC', state: 'upcoming'),
+      ])).single;
+      expect(live.videoId, '7M4WO8CokSA');
+      expect(live.kind, StreamKind.audio);
+      expect(live.startedAt, DateTime.utc(2026, 11, 7, 8, 58, 59));
+      expect(live.url, 'https://www.youtube.com/watch?v=7M4WO8CokSA');
+    });
+
+    test('give nothing when no stream is live', () {
+      expect(liveStreams(videos([video('WIfllmGspFM')])), isEmpty);
+    });
+
+    test('are an error when they are empty or have a new shape', () {
+      for (final body in [
+        videos([]),
+        videos([
+          {'id': 'WIfllmGspFM'}
+        ]),
+        '{"error": {}}',
+      ]) {
+        expect(() => liveStreams(body), throwsA(isA<AnswerError>()),
+            reason: body);
+      }
+    });
+
+    test('are an error for a live stream on another channel', () {
       expect(
-        () => liveIdsOnStreamsPage(
-            '<script>var ytInitialData = {"contents": {}};</script>'),
-        throwsA(isA<PageError>()),
-      );
-      expect(
-        () => liveIdsOnStreamsPage('<html>Before you continue</html>'),
-        throwsA(isA<PageError>()),
+        () => liveStreams(videos([
+          video('7M4WO8CokSA',
+              state: 'live', channel: 'UCxxxxxxxxxxxxxxxxxxxxxx'),
+        ])),
+        throwsA(isA<AnswerError>()),
       );
     });
   });
 
-  group('the streams page tiles', () {
-    String streams(List<String> tiles) => '<script>var ytInitialData = '
-        '{"contents": [${tiles.join(',')}]};</script>';
-    String renderer(String id, String badge) =>
-        '{"videoRenderer": {"videoId": "$id", "badges": [{"style": "$badge"}]}}';
+  test('reads real answers of the API', () {
+    String fixture(String name) =>
+        File('test/fixtures/youtube/$name.json').readAsStringSync();
+    expect(uploadIds(fixture('uploads')), hasLength(5));
+    final live = liveStreams(fixture('videos')).single;
+    expect(live.videoId, 'P6KpeKxgflI');
+    expect(live.kind, StreamKind.audio);
+    expect(live.startedAt, DateTime.utc(2026, 12, 31, 2, 13, 1));
+  });
 
-    test('reads a videoRenderer with the LIVE_NOW badge, once', () {
-      final live = renderer('AAAAAAAAAAA', 'BADGE_STYLE_TYPE_LIVE_NOW');
-      expect(
-        liveIdsOnStreamsPage(streams(
-            [live, renderer('BBBBBBBBBBB', 'BADGE_STYLE_TYPE_SIMPLE'), live])),
-        ['AAAAAAAAAAA'],
-      );
+  test('leaves out a stream that has ended but still says live', () {
+    final ended = {
+      ...video('7M4WO8CokSA', state: 'live'),
+      'liveStreamingDetails': {'actualEndTime': '2026-11-07T09:00:00Z'},
+    };
+    expect(liveStreams(videos([ended])), isEmpty);
+  });
+
+  test('is an error for what it does not know', () {
+    for (final item in [
+      video('7M4WO8CokSA', state: 'paused'),
+      video('7M4WO8CokSA', state: 'live', title: ' '),
+    ]) {
+      expect(() => liveStreams(videos([item])), throwsA(isA<AnswerError>()));
+    }
+    expect(
+        () => uploadIds('{"items": [{"contentDetails": {"videoId": '
+            '"7M4WO8CokSA"}}, {}]}'),
+        throwsA(isA<AnswerError>()));
+  });
+
+  group('asking YouTube', () {
+    late HttpServer server;
+    final keys = <String?>[];
+    setUp(() async {
+      keys.clear();
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) {
+        keys.add(request.headers.value('X-Goog-Api-Key'));
+        final bad = request.uri.path == '/bad';
+        request.response
+          ..statusCode = bad ? 403 : 200
+          ..write(bad ? '{"error": {"message": "No quota."}}' : 'body')
+          ..close();
+      });
     });
 
-    test('is an error when no tile has an id that can be read', () {
-      expect(
-        () => liveIdsOnStreamsPage(streams([
-          '{"lockupViewModel": {"newId": "AAAAAAAAAAA"}}',
-          '{"videoRenderer": {}}',
-        ])),
-        throwsA(isA<PageError>()),
+    test('sends the key in a header, and names no key in an error', () async {
+      final client = HttpClient();
+      addTearDown(() => client.close(force: true));
+      final base = 'http://localhost:${server.port}';
+      expect(await getAnswer(client, '$base/ok', 'k-1'), 'body');
+      expect(keys, ['k-1']);
+      await expectLater(
+        getAnswer(client, '$base/bad', 'k-1'),
+        throwsA(isA<AnswerError>().having((e) => e.message, 'message',
+            allOf(contains('403: No quota.'), isNot(contains('k-1'))))),
       );
     });
+  });
+
+  test('says what YouTube says is wrong', () {
+    expect(apiMessage('{"error": {"message": "API key\\nnot valid."}}'),
+        'API key not valid.');
+    expect(apiMessage('<html>'), 'no reason given.');
   });
 
   group('a check', () {
@@ -91,22 +204,40 @@ void main() {
     File file(String name) => File('${out.path}/$name');
     final at = DateTime.utc(2026, 11, 7, 11, 30);
 
-    Future<String> Function(String) pages({
-      String? streams,
-      String? live,
-      String? watch,
+    Future<String> Function(String) answers({
+      String? videosBody,
       List<String>? asked,
     }) =>
         (url) async {
           asked?.add(url);
-          if (url.endsWith('/streams')) return streams ?? page('streams_page');
-          if (url.endsWith('/live')) return live ?? page('live_page');
-          return watch ?? page('watch_audio_page');
+          if (url.contains('/playlistItems?')) {
+            return uploads(['7M4WO8CokSA', 'WIfllmGspFM']);
+          }
+          return videosBody ??
+              videos([
+                video('7M4WO8CokSA', state: 'live'),
+                video('WIfllmGspFM'),
+              ]);
         };
+
+    test('asks about every upload in 2 requests', () async {
+      final asked = <String>[];
+      await check(fetch: answers(asked: asked), out: out, now: at);
+      expect(asked, hasLength(2));
+      expect(Uri.parse(asked.first).queryParameters, {
+        'part': 'contentDetails',
+        'playlistId': kSgpcUploadsId,
+        'maxResults': '50',
+      });
+      expect(Uri.parse(asked.last).queryParameters, {
+        'part': 'snippet,liveStreamingDetails',
+        'id': '7M4WO8CokSA,WIfllmGspFM',
+      });
+    });
 
     test('writes the answer and appends the start of a stream', () async {
       file('events.jsonl').writeAsStringSync('{"old":1}\n');
-      await check(fetch: pages(), out: out, now: at);
+      await check(fetch: answers(), out: out, now: at);
 
       expect(file('live.json').readAsStringSync(), contains('7M4WO8CokSA'));
       final events = file('events.jsonl').readAsLinesSync();
@@ -116,9 +247,8 @@ void main() {
     });
 
     test('keeps only the newest events', () async {
-      file('events.jsonl')
-          .writeAsStringSync('{"old":1}\n' * kMaxEventLines);
-      await check(fetch: pages(), out: out, now: at);
+      file('events.jsonl').writeAsStringSync('{"old":1}\n' * kMaxEventLines);
+      await check(fetch: answers(), out: out, now: at);
 
       final events = file('events.jsonl').readAsLinesSync();
       expect(events, hasLength(kMaxEventLines));
@@ -127,56 +257,16 @@ void main() {
 
     test('reads past a damaged earlier answer', () async {
       file('live.json').writeAsStringSync('[1]');
-      await check(fetch: pages(), out: out, now: at);
+      await check(fetch: answers(), out: out, now: at);
       expect(file('live.json').readAsStringSync(), contains('checkedAt'));
     });
 
-    test('writes nothing when a page cannot be read', () async {
+    test('writes nothing when an answer cannot be read', () async {
       await expectLater(
-        check(fetch: pages(watch: '<html></html>'), out: out, now: at),
-        throwsA(isA<PageError>()),
+        check(fetch: answers(videosBody: '<html></html>'), out: out, now: at),
+        throwsA(isA<AnswerError>()),
       );
       expect(out.listSync(), isEmpty);
-    });
-
-    test('adds the stream of /live to those of the streams page, first',
-        () async {
-      final asked = <String>[];
-      // The streams page marks another stream, whose page is about the wrong
-      // video, so the check stops there.
-      final other =
-          page('streams_page').replaceAll('7M4WO8CokSA', 'BBBBBBBBBBB');
-      await expectLater(
-        check(fetch: pages(streams: other, asked: asked), out: out, now: at),
-        throwsA(isA<PageError>()),
-      );
-      expect(asked.skip(2), [
-        endsWith('v=7M4WO8CokSA'),
-        endsWith('v=BBBBBBBBBBB'),
-      ]);
-    });
-
-    test('a scheduled stream on /live does not fail the run', () async {
-      // The shape of a real scheduled stream's page, 25 December 2026.
-      const waiting = '<script>var ytInitialPlayerResponse = '
-          '{"playabilityStatus": {"status": "LIVE_STREAM_OFFLINE"}, '
-          '"videoDetails": {"videoId": "CCCCCCCCCCC", "isUpcoming": true, '
-          '"channelId": "$kSgpcChannelId"}};</script>';
-      await check(
-        fetch: (url) async {
-          if (url.contains('v=CCCCCCCCCCC')) return waiting;
-          if (url.endsWith('/live')) {
-            return '<link rel="canonical" '
-                'href="https://www.youtube.com/watch?v=CCCCCCCCCCC">';
-          }
-          return pages()(url);
-        },
-        out: out,
-        now: at,
-      );
-      final answer = file('live.json').readAsStringSync();
-      expect(answer, contains('7M4WO8CokSA'));
-      expect(answer, isNot(contains('CCCCCCCCCCC')));
     });
   });
 
@@ -194,8 +284,8 @@ void main() {
     test('comes again each 6 hours, and at once for a new outage', () {
       expect(alertDue(now: now, lastAlert: ago(359)), isFalse);
       expect(alertDue(now: now, lastAlert: ago(360)), isTrue);
-      expect(alertDue(now: now, lastAnswer: ago(90), lastAlert: ago(120)),
-          isTrue);
+      expect(
+          alertDue(now: now, lastAnswer: ago(90), lastAlert: ago(120)), isTrue);
       expect(alertDue(now: now, lastAnswer: ago(400), lastAlert: ago(30)),
           isFalse);
     });
@@ -206,62 +296,6 @@ void main() {
       expect(alert(out, now), 1);
       expect(alert(out, now.add(const Duration(minutes: 5))), 0);
       expect(alert(out, now.add(const Duration(hours: 6))), 1);
-    });
-  });
-
-  group('the /live page', () {
-    test('names the stream it shows', () {
-      expect(idOnLivePage(page('live_page')), '7M4WO8CokSA');
-    });
-
-    test('is an error for a page that shows neither', () {
-      expect(() => idOnLivePage('<html>Before you continue</html>'),
-          throwsA(isA<PageError>()));
-    });
-
-    test('names none when it shows the channel', () {
-      expect(
-        idOnLivePage('<link rel="canonical" '
-            'href="https://www.youtube.com/channel/UCYn6UEtQ771a_OWSiNBoG8w">'),
-        isNull,
-      );
-    });
-  });
-
-  group('a stream\'s own page', () {
-    test('confirms a live stream on SGPC\'s channel, with its kind', () {
-      final stream = checkWatchPage(page('watch_audio_page'), '7M4WO8CokSA')!;
-      expect(stream.kind, StreamKind.audio);
-      expect(stream.url, 'https://www.youtube.com/watch?v=7M4WO8CokSA');
-      expect(stream.startedAt, DateTime.utc(2026, 11, 7, 8, 58, 59));
-      expect(stream.title, startsWith('Official SGPC LIVE (Audio)'));
-    });
-
-    test('says an ended stream is not live', () {
-      expect(checkWatchPage(page('watch_ended_page'), 'WIfllmGspFM'), isNull);
-    });
-
-    test('is an error when YouTube will not show the video', () {
-      // A robot check answers with LOGIN_REQUIRED, for example.
-      final blocked = page('watch_audio_page')
-          .replaceFirst('"status":"OK"', '"status":"LOGIN_REQUIRED"');
-      expect(() => checkWatchPage(blocked, '7M4WO8CokSA'),
-          throwsA(isA<PageError>()));
-    });
-
-    test('is an error for another channel, or another video', () {
-      final copy = page('watch_audio_page')
-          .replaceAll('UCYn6UEtQ771a_OWSiNBoG8w', 'UCxxxxxxxxxxxxxxxxxxxxxx');
-      expect(
-          () => checkWatchPage(copy, '7M4WO8CokSA'), throwsA(isA<PageError>()));
-      expect(() => checkWatchPage(page('watch_audio_page'), 'WIfllmGspFM'),
-          throwsA(isA<PageError>()));
-    });
-
-    test('reads a title that holds the end of a JSON object', () {
-      final odd = page('watch_audio_page').replaceFirst(
-          '"title":"Official SGPC LIVE (Audio)', '"title":"Kirtan {x}; LIVE');
-      expect(checkWatchPage(odd, '7M4WO8CokSA')!.kind, StreamKind.kirtan);
     });
   });
 
