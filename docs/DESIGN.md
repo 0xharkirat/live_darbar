@@ -497,6 +497,17 @@ The order, best first: the title begins with the query, then whole words, then l
 
 `lib/src/controllers/sikh_history_controller.dart` holds the rules. `ReminderPlatform` is the only code that knows the plugin.
 
+## Late line meanings
+
+SGPC posts the Hukamnama first, and the mirror adds the line meanings up to hours later.
+The reader draws its page once, so nothing moves under a listener who reads.
+
+- As the reader opens on a text with no line meanings, it asks for them and waits at most 1.5 seconds (`kLineMeaningsWait`). The `LoadingRing` covers the wait.
+- Meanings that come later show at the next opening. Until then the page has SGPC's meaning of the whole shabad at the end.
+- A new day, or a text that SGPC corrected, replaces the page at once.
+- The reading options offer the meaning and pause switches only when the page can show them.
+- Home loads the text size, the chosen meanings and the pause colours, so the first page of the reader has them.
+
 ## Earlier Hukamnama
 
 A listener can read the Hukamnama of an earlier day in the same reader as today's.

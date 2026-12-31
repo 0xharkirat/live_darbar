@@ -7,7 +7,12 @@
 # history. events.jsonl on the branch keeps the record of each stream's start
 # and end.
 #
-# GitHub runs a schedule late, or skips it, when it is busy. The app trusts
+# GitHub starts scheduled runs late and skips most of them: it ran 23 of about
+# 1,500 from 26 to 31 December 2026. Between runs the app uses its timetable.
+#
+# It asks YouTube's Data API with the secret YOUTUBE_API_KEY.
+#
+# The app trusts
 # live.json for 20 minutes after checkedAt, and after that it falls back to its
 # timetable.
 name: YouTube live check
@@ -68,6 +73,8 @@ jobs:
       - name: Check YouTube
         id: check
         continue-on-error: true
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: dart src/tool/youtube_live_check.dart --out data
 
       - name: Push the answer

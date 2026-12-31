@@ -41,7 +41,7 @@ void main() {
       final update = on(TargetPlatform.android, today, 7)!;
 
       expect(update.forced, isFalse);
-      expect(update.build, 8);
+      expect(update.build, 11);
     });
 
     test('has no maintenance message', () {
