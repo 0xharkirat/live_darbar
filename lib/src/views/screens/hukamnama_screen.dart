@@ -44,6 +44,10 @@ import 'package:live_darbar/src/views/widgets/pressable.dart';
 import 'package:live_darbar/src/views/widgets/reminder_bell.dart';
 import 'package:live_darbar/src/views/widgets/reminder_sheet.dart';
 
+/// How long the reader waits, as it opens, for line meanings that the text in
+/// hand does not have. Asking SGPC and then the mirror takes about 1 second.
+const kLineMeaningsWait = Duration(milliseconds: 1500);
+
 /// Today's Hukamnama as words, line by line, with the meaning under each line.
 ///
 /// The words come first and largest, in the serif Gurmukhi they are printed
@@ -86,9 +90,19 @@ class HukamnamaScreen extends ConsumerStatefulWidget {
 class _HukamnamaScreenState extends ConsumerState<HukamnamaScreen> {
   final _question = CancelAsk();
 
+  /// The text of today's reader that is on screen. See [_steady].
+  Hukamnama? _shown;
+
+  /// Whether this reader has asked for line meanings yet.
+  bool _asked = false;
+
+  /// Ends the wait for line meanings. Null when the wait is over.
+  Timer? _wait;
+
   @override
   void initState() {
     super.initState();
+    _wait = Timer(kLineMeaningsWait, () => setState(() => _wait = null));
     // After the first frame, so the route is there to read. The check waits
     // for the page to settle, and for any sheet over it to close.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -99,6 +113,8 @@ class _HukamnamaScreenState extends ConsumerState<HukamnamaScreen> {
         // The mirror can add today's line meanings after the app read the
         // text, so opening the reader asks for them again.
         ref.read(hukamnamaProvider.notifier).refreshForLines();
+        // With nothing to ask, no answer comes to draw the page again.
+        setState(() => _asked = true);
       }
     });
   }
@@ -106,7 +122,39 @@ class _HukamnamaScreenState extends ConsumerState<HukamnamaScreen> {
   @override
   void dispose() {
     _question.cancel();
+    _wait?.cancel();
     super.dispose();
+  }
+
+  /// The text to draw for today's reader, or null to go on waiting.
+  ///
+  /// The mirror adds the line meanings up to hours after SGPC posts the text.
+  /// They change the whole page: a title, a meaning under each line, and no
+  /// meaning at the end. A page that changes so under a reader loses their
+  /// place, so it is drawn once:
+  /// - As the reader opens, a text that a request may still improve waits for
+  ///   the answer, at most [kLineMeaningsWait].
+  /// - Meanings that come later wait for the next opening. The page already
+  ///   has SGPC's meaning of the whole shabad.
+  ///
+  /// A new day, or a text that SGPC corrected, still replaces the page.
+  Hukamnama? _steady(AsyncValue<Hukamnama> state) {
+    final next = state.value;
+    if (next == null) return null;
+    final shown = _shown;
+    if (shown == null) {
+      final complete = next.shabad != null &&
+          next.isFor(sgpcDayOf(ref.read(clockProvider)()));
+      if (!complete && _wait != null && (!_asked || state.isLoading)) {
+        return null;
+      }
+    } else if (shown.shabad == null &&
+        next.shabad != null &&
+        shown.date == next.date &&
+        listEquals(shown.lines, next.lines)) {
+      return shown;
+    }
+    return _shown = next;
   }
 
   /// The earlier day this reader shows, or null for today's.
@@ -132,6 +180,7 @@ class _HukamnamaScreenState extends ConsumerState<HukamnamaScreen> {
     final state = earlier == null
         ? ref.watch(hukamnamaProvider)
         : ref.watch(hukamnamaForDayProvider(earlier));
+    final hukamnama = earlier == null ? _steady(state) : state.value;
 
     return Scaffold(
       backgroundColor: Palette.background,
@@ -153,8 +202,8 @@ class _HukamnamaScreenState extends ConsumerState<HukamnamaScreen> {
           ),
           // Stored text shows even while a refresh runs or after it fails;
           // the failure screen is only for having nothing at all.
-          if (state.hasValue)
-            ..._content(context, state.requireValue, earlier)
+          if (hukamnama != null)
+            ..._content(context, hukamnama, earlier)
           else if (state.hasError && !state.isLoading)
             _Failure(l10n: l10n, earlier: earlier, error: state.error)
           else

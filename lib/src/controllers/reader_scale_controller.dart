@@ -19,6 +19,7 @@ class ReaderScaleController extends Notifier<double> {
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getDouble(_key);
+    if (!ref.mounted) return;
     if (saved != null && steps.contains(saved)) state = saved;
   }
 
