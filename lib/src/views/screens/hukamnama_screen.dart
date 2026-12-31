@@ -102,7 +102,9 @@ class _HukamnamaScreenState extends ConsumerState<HukamnamaScreen> {
   @override
   void initState() {
     super.initState();
-    _wait = Timer(kLineMeaningsWait, () => setState(() => _wait = null));
+    if (_earlier == null) {
+      _wait = Timer(kLineMeaningsWait, () => setState(() => _wait = null));
+    }
     // After the first frame, so the route is there to read. The check waits
     // for the page to settle, and for any sheet over it to close.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -132,8 +134,8 @@ class _HukamnamaScreenState extends ConsumerState<HukamnamaScreen> {
   /// They change the whole page: a title, a meaning under each line, and no
   /// meaning at the end. A page that changes so under a reader loses their
   /// place, so it is drawn once:
-  /// - As the reader opens, a text that a request may still improve waits for
-  ///   the answer, at most [kLineMeaningsWait].
+  /// - As the reader opens, a text that a request may still improve (no line
+  ///   meanings, or an earlier day's) waits for the answer, at most [kLineMeaningsWait].
   /// - Meanings that come later wait for the next opening. The page already
   ///   has SGPC's meaning of the whole shabad.
   ///
@@ -150,12 +152,25 @@ class _HukamnamaScreenState extends ConsumerState<HukamnamaScreen> {
       }
     } else if (shown.shabad == null &&
         next.shabad != null &&
-        shown.date == next.date &&
-        listEquals(shown.lines, next.lines)) {
+        _sameSgpcText(shown, next)) {
       return shown;
     }
+    // The page is drawn, so nothing waits any more.
+    _wait?.cancel();
+    _wait = null;
     return _shown = next;
   }
+
+  /// Whether [a] and [b] are the same day with the same text from SGPC. The
+  /// line meanings are not SGPC's, so they do not count.
+  static bool _sameSgpcText(Hukamnama a, Hukamnama b) =>
+      a.date == b.date &&
+      a.ang == b.ang &&
+      a.headingGurmukhi == b.headingGurmukhi &&
+      a.headingEnglish == b.headingEnglish &&
+      a.punjabiMeaning == b.punjabiMeaning &&
+      a.englishMeaning == b.englishMeaning &&
+      listEquals(a.lines, b.lines);
 
   /// The earlier day this reader shows, or null for today's.
   DateTime? get _earlier {
@@ -196,7 +211,10 @@ class _HukamnamaScreenState extends ConsumerState<HukamnamaScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const ReminderBell(),
-                _ReadingButton(earlier: earlier),
+                _ReadingButton(
+                  earlier: earlier,
+                  textOnPage: (state) => mounted ? _steady(state) : _shown,
+                ),
               ],
             ),
           ),
@@ -1026,18 +1044,27 @@ class _PdfLink extends StatelessWidget {
 
 /// The Aa button: the reading options, text size, meanings and pauses.
 class _ReadingButton extends StatelessWidget {
-  const _ReadingButton({this.earlier, this.pauriPage = false});
+  const _ReadingButton({
+    this.earlier,
+    this.pauriPage = false,
+    this.textOnPage,
+  });
 
   /// See [_ReadingSheet].
   final DateTime? earlier;
   final bool pauriPage;
+  final Hukamnama? Function(AsyncValue<Hukamnama> state)? textOnPage;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     void open() => showAppSheet<void>(
           context,
-          (_) => _ReadingSheet(earlier: earlier, pauriPage: pauriPage),
+          (_) => _ReadingSheet(
+            earlier: earlier,
+            pauriPage: pauriPage,
+            textOnPage: textOnPage,
+          ),
         );
     return Semantics(
       button: true,
@@ -1065,13 +1092,21 @@ class _ReadingButton extends StatelessWidget {
 /// The reader stays in view above the sheet, so each change shows at once on
 /// the text it changes.
 class _ReadingSheet extends ConsumerWidget {
-  const _ReadingSheet({this.earlier, this.pauriPage = false});
+  const _ReadingSheet({
+    this.earlier,
+    this.pauriPage = false,
+    this.textOnPage,
+  });
 
   /// The earlier day of the reader under the sheet, or null for today's.
   final DateTime? earlier;
 
   /// Whether the sheet is over the Sangrand page, not the reader.
   final bool pauriPage;
+
+  /// The text that today's reader draws, which can have no line meanings while
+  /// the newest text has them. The sheet offers only what the page can show.
+  final Hukamnama? Function(AsyncValue<Hukamnama> state)? textOnPage;
 
   static const _radius = 20.0;
 
@@ -1083,14 +1118,17 @@ class _ReadingSheet extends ConsumerWidget {
     final pauses = ref.watch(readerPausesProvider);
     // Whether to offer the meaning and pause switches. A day with SGPC's text
     // only has no meanings under its lines and no pause marks, unless the
-    // Sangrand pauri is under it. Lines can arrive while the sheet is open.
+    // Sangrand pauri is under it.
     var meanings = pauriPage;
     if (!meanings) {
       final day = earlier;
-      final h = (day == null
-              ? ref.watch(hukamnamaProvider)
-              : ref.watch(hukamnamaForDayProvider(day)))
-          .value;
+      final Hukamnama? h;
+      if (day != null) {
+        h = ref.watch(hukamnamaForDayProvider(day)).value;
+      } else {
+        final state = ref.watch(hukamnamaProvider);
+        h = textOnPage == null ? state.value : textOnPage!(state);
+      }
       meanings = h != null &&
           (h.shabad != null || _pauriFor(ref, h, earlier) != null);
     }

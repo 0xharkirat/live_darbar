@@ -12,6 +12,7 @@ import 'package:live_darbar/src/controllers/hukamnama_controller.dart';
 import 'package:live_darbar/src/controllers/locale_controller.dart';
 import 'package:live_darbar/src/controllers/now_playing_controller.dart';
 import 'package:live_darbar/src/controllers/reader_meanings_controller.dart';
+import 'package:live_darbar/src/controllers/reader_pauses_controller.dart';
 import 'package:live_darbar/src/controllers/reader_scale_controller.dart';
 import 'package:live_darbar/src/controllers/sgpc_events_controller.dart';
 import 'package:live_darbar/src/controllers/sikh_date_controller.dart';
@@ -224,6 +225,7 @@ class _DailyRefreshState extends ConsumerState<_DailyRefresh> {
     // them and does not change size 1 frame later.
     ref.read(readerScaleProvider);
     ref.read(readerMeaningsProvider);
+    ref.read(readerPausesProvider);
     // Back online after a gap: look for today's at once instead of waiting
     // for the next scheduled retry.
     ref.listenManual<AsyncValue<bool>>(connectivityController, (prev, next) {

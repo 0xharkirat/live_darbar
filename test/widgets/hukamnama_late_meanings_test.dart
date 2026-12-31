@@ -9,6 +9,7 @@ import 'package:live_darbar/l10n/app_localizations.dart';
 import 'package:live_darbar/src/controllers/hukamnama_controller.dart';
 import 'package:live_darbar/src/controllers/now_playing_controller.dart';
 import 'package:live_darbar/src/controllers/reader_meanings_controller.dart';
+import 'package:live_darbar/src/controllers/reader_pauses_controller.dart';
 import 'package:live_darbar/src/controllers/reader_scale_controller.dart';
 import 'package:live_darbar/src/controllers/sikh_date_controller.dart';
 import 'package:live_darbar/src/core/app_theme.dart';
@@ -132,6 +133,57 @@ void main() {
     await tester.pump();
     expect(plainPage, findsOneWidget);
     expect(find.text(meaning), findsNothing);
+
+    // The options offer no switch that the page cannot show.
+    await tester.tap(find.byKey(const ValueKey('reader-options')));
+    await tester.pumpAndSettle();
+    expect(find.text(en.reader_text_size), findsOneWidget);
+    expect(find.byKey(const ValueKey('reader-meaning-english')), findsNothing);
+  });
+
+  /// The full text with 1 field of SGPC's changed.
+  Hukamnama changed(void Function(Map<String, dynamic> text) change) {
+    final json = jsonDecode(
+      File('test/fixtures/mirror_hukamnama_2026_11_02.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    change(json['hukamnama'] as Map<String, dynamic>);
+    return Hukamnama.fromSgpc(json);
+  }
+
+  for (final (name, next) in [
+    ('a corrected text', changed((t) => t['ang'] = '999')),
+    ('a new day', changed((t) => t['date'] = '2026-11-03')),
+  ]) {
+    testWidgets('$name replaces the page', (tester) async {
+      await open(tester, _plain);
+      await tester.pump(kLineMeaningsWait);
+      await tester.pump();
+      expect(plainPage, findsOneWidget);
+
+      feed.answer.complete(next);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text(meaning), findsOneWidget);
+      expect(plainPage, findsNothing);
+    });
+  }
+
+  testWidgets('yesterday\'s text shows at once when nothing is asked', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      changed((t) => t['date'] = '2026-11-01').withShabad(null),
+    );
+    expect(plainPage, findsOneWidget);
+  });
+
+  test('a text size that loads after its container closed throws nothing',
+      () async {
+    SharedPreferences.setMockInitialValues({'reader_scale': 1.5});
+    final container = ProviderContainer()..read(readerScaleProvider);
+    container.dispose();
+    await pumpEventQueue();
   });
 
   testWidgets('a page that has its meanings opens with no wait', (
@@ -147,6 +199,7 @@ void main() {
     await pumpApp(tester, prefs: {
       'reader_scale': 1.5,
       'reader_meaning_english': false,
+      'reader_pauses': false,
     });
     final container = ProviderScope.containerOf(
       tester.element(find.byType(HomeScreen)),
@@ -154,5 +207,6 @@ void main() {
     // The first read here must already have the saved choice.
     expect(container.read(readerScaleProvider), 1.5);
     expect(container.read(readerMeaningsProvider).english, isFalse);
+    expect(container.read(readerPausesProvider), isFalse);
   });
 }
